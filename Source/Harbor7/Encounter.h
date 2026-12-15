@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <vector>
+#include "Loadout.h"
+#include "District.h"
 
 namespace Harbor
 {
@@ -53,6 +55,10 @@ struct Controls
     bool Cast = false;
     bool Sprint = false;
     bool Heal = false;
+    bool Fire = false;
+    bool Reload = false;
+    double Yaw = 0;
+    double Pitch = 0;
 };
 
 // Distances in metres. Each tick represents 1/30 second of game time.
@@ -61,9 +67,14 @@ struct Encounter
     static constexpr int Rate = 30;
     static constexpr int Duration = 60 * Rate;
     static constexpr int Capacity = 2048;
-    static constexpr Point Exit{0, 26};
+    static constexpr Point Exit{0, 55};
     Point Player;
-    std::array<Point, 4> Bosses{{{27, 0}, {-27, 0}, {0, 27}, {0, -27}}};
+    District Map;
+    Loadout Gear;
+    int LastHit = -100;
+    Point Impact;
+    int Defeated() const { return int(std::count(Vitality.begin(), Vitality.end(), 0)); }
+    std::array<Point, 4> Bosses{{{30,-6}, {-30,-6}, {0,38}, {0,-23}}};
     std::vector<Point> Horde;
     Phase State = Phase::Survive;
     int Health = 100;
@@ -84,10 +95,68 @@ struct Encounter
     int Leader = 0;
     std::array<int, 6> Ready{};
     std::array<int, 4> Vitality{300, 190, 240, 360};
-    std::array<Point, 4> Barriers{{{-8,-8},{8,-8},{8,8},{-8,8}}};
+    std::array<Point, 4> Barriers{{{-2,-8},{2,-8},{2,8},{-2,8}}};
     std::array<bool, 4> Broken{};
 
     bool Flash() const { return Ticks % 313 == 90 || Ticks % 313 == 94; }
+
+    void Shoot(Controls Keys)
+    {
+        const double X = std::sin(Keys.Yaw), Y = std::cos(Keys.Yaw);
+        const double Slope = std::tan(Keys.Pitch);
+        double Best = 95;
+        int Victim = -1;
+        auto Consider = [&](Point Pos, double Radius, double Height, int Id)
+        {
+            const double DX = Pos.X-Player.X, DY = Pos.Y-Player.Y;
+            const double Along = DX*X+DY*Y;
+            const double Z = 1.55+Along*Slope;
+            if (Along < 0 || Along >= Best || Z < 0 || Z > Height ||
+                std::abs(DX*Y-DY*X) > Radius) return;
+            Best = Along;
+            Victim = Id;
+        };
+        for (int i=0; i<4; ++i)
+        {
+            if (!Broken[i]) Consider(Barriers[i], .8, 1.7, i+4);
+            if (Vitality[i]) Consider(Bosses[i], 1.65, 3.6, i);
+        }
+        for (int i=0; i<int(Horde.size()); ++i) Consider(Horde[i], .42, 1.88, 8+i);
+        for (double d=.25; d<Best; d+=.25)
+        {
+            const double A=Player.X+d*X, B=Player.Y+d*Y;
+            const bool Water = std::abs(A)>7 && std::abs(A)<25 && B<54;
+            if (!Water && !District::Open(A,B))
+            {
+                Best=d;
+                Victim=-1;
+                break;
+            }
+        }
+        Impact = {Player.X+X*Best, Player.Y+Y*Best};
+        if (Victim<0) return;
+        LastHit = Ticks;
+        if (Victim<4) Vitality[Victim] = std::max(0,Vitality[Victim]-Weapons[Gear.Slot].Damage);
+        else if (Victim<8) Broken[Victim-4]=true;
+        else
+        {
+            Horde.erase(Horde.begin()+Victim-8);
+            ++Kills;
+        }
+    }
+
+    void Follow(Point& Agent, Point Target, double Travel)
+    {
+        const int Cell = District::Cell(Agent.X,Agent.Y);
+        if (Agent.Distance(Player)>2 && Map.Next[Cell]>=0 && Cell!=Map.Goal)
+        {
+            const int Dest = Map.Next[Cell];
+            Target = {double(Dest%District::Width-42), double(Dest/District::Width-26)};
+        }
+        Point Candidate = Agent;
+        Candidate.Approach(Target,Travel);
+        if (District::Open(Candidate.X,Candidate.Y)) Agent=Candidate;
+    }
 
     void Activate()
     {
@@ -134,14 +203,14 @@ struct Encounter
     // One-metre grid. Bound local work even when a rush packs a single cell.
     void SeparateCrowd()
     {
-        constexpr int Width = 60;
-        std::array<int, Width * Width> Heads;
+        constexpr int Width = District::Width;
+        std::array<int, District::Cells> Heads;
         Heads.fill(-1);
         std::array<int, Capacity> Links;
         for (int i = 0; i < static_cast<int>(Horde.size()); ++i)
         {
             Point& Agent = Horde[i];
-            const int Cell = int(Agent.X+30) + int(Agent.Y+30)*Width;
+            const int Cell = District::Cell(Agent.X,Agent.Y);
             Point Push;
             for (int Row = -1; Row <= 1; ++Row)
             {
@@ -168,8 +237,9 @@ struct Encounter
             }
             if (Ticks >= FrozenUntil || Agent.Distance(Player) > 10)
             {
-                Agent.X = std::clamp(Agent.X + std::clamp(Push.X, -.12, .12), -28.0, 28.0);
-                Agent.Y = std::clamp(Agent.Y + std::clamp(Push.Y, -.12, .12), -28.0, 28.0);
+                Point Candidate{Agent.X + std::clamp(Push.X,-.12,.12),
+                                Agent.Y + std::clamp(Push.Y,-.12,.12)};
+                if (District::Open(Candidate.X,Candidate.Y)) Agent = Candidate;
             }
             Links[i] = Heads[Cell];
             Heads[Cell] = i;
@@ -189,25 +259,28 @@ struct Encounter
             NextHeal = Ticks + Rate*3;
         }
         if (Ticks % 4 == 0) Energy = std::min(100, Energy+1);
-        if (Keys.Cast) Activate();
+        if (Gear.Update(Ticks, Keys.Fire, Keys.Reload)) Shoot(Keys);
+        else if (Keys.Cast) Activate();
         const bool Running = Keys.Sprint && Stamina && (Input.X || Input.Y);
         if (Running) --Stamina;
         else if (!Keys.Sprint && Ticks % 2 == 0) Stamina = std::min(100, Stamina+1);
         const Point Previous = Player;
         const double Speed = (Running ? 9.0 : 6.0) / Rate / std::max(1.0, std::hypot(Input.X, Input.Y));
-        Player.X = std::clamp(Player.X + Input.X * Speed, -28.0, 28.0);
-        Player.Y = std::clamp(Player.Y + Input.Y * Speed, -28.0, 28.0);
+        if (District::Open(Player.X + Input.X*Speed, Player.Y)) Player.X += Input.X*Speed;
+        if (District::Open(Player.X, Player.Y + Input.Y*Speed)) Player.Y += Input.Y*Speed;
 
         for (int i = 0; i < 4; ++i)
             if (!Broken[i] && Player.Distance(Barriers[i]) < 1.2) Player = Previous;
 
-        if (Ticks >= Duration) State = Phase::Extract;
+        Map.Route(District::Cell(Player.X,Player.Y));
+        if (Ticks >= Duration && Defeated()==4) State = Phase::Extract;
         if (State == Phase::Survive && Ticks % 3 == 0)
         {
             for (int Index = 0; Index < 4 && Horde.size() < Capacity; ++Index)
             {
-                const double Angle = SpawnSequence++ * 2.399963229728653;
-                Horde.push_back({28 * std::cos(Angle), 28 * std::sin(Angle)});
+                const int Cell = Map.Walkable[(SpawnSequence++ * 977u) % Map.Walkable.size()];
+                Point Spawn{double(Cell%District::Width-42), double(Cell/District::Width-26)};
+                if (Spawn.Distance(Player)>10 && Map.Next[Cell]>=0) Horde.push_back(Spawn);
             }
         }
 
@@ -216,7 +289,7 @@ struct Encounter
         for (Point& Agent : Horde)
         {
             if (Ticks >= FrozenUntil || Agent.Distance(Player) > 10)
-                Agent.Approach(Player, 1.65 / Rate);
+                Follow(Agent, Player, 1.65 / Rate);
             if (Agent.Distance(Player) < .75) Damage = 2;
         }
         Leader = Ticks / 60 % 4;
@@ -235,7 +308,7 @@ struct Encounter
                 if (Index == 3 && State == Phase::Extract) Target = Exit;
             }
             if (Ticks >= FrozenUntil || Boss.Distance(Player) > 10)
-                Boss.Approach(Target, (Rush ? 7.0 : 2.2) / Rate);
+                Follow(Boss, Target, (Rush ? 7.0 : 2.2) / Rate);
             for (int i = 0; i < 4; ++i)
                 if (Boss.Distance(Barriers[i]) < 1.8) Broken[i] = true;
             if (Boss.Distance(Player) < 2) Damage = 20;

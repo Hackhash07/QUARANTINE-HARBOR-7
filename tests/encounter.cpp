@@ -6,11 +6,11 @@ int main()
 {
     using namespace Harbor;
     Encounter Packed;
-    Packed.Horde = {{0,0}, {0,0}, {28,28}, {28,28}, {-28,-28}, {-28,-28}};
+    Packed.Horde = {{0,0}, {0,0}, {28,34}, {28,34}, {-28,-20}, {-28,-20}};
     Packed.SeparateCrowd();
     assert(Packed.Horde[0].Distance(Packed.Horde[1]) > .05);
     for (auto Agent : Packed.Horde)
-        assert(std::abs(Agent.X) <= 28 && std::abs(Agent.Y) <= 28);
+        assert(District::Open(Agent.X, Agent.Y));
     Encounter Idle;
     const auto Start = Idle.Bosses;
     Idle.Step({1, 1});
@@ -24,18 +24,46 @@ int main()
     assert(Idle.Ticks == End);
 
     Encounter Run;
-    // Circle the quay and head north once the extraction zone opens.
-    while (Run.Ticks < Encounter::Duration && !Run.Finished())
+    Run.Map.Route(District::Cell(0,0));
+    for (Point P : {Point{0,0}, {-32,-6}, {32,-6}, {-12,55}, {12,55}})
+        assert(Run.Map.Next[District::Cell(P.X,P.Y)]>=0);
+    assert(!District::Open(15,0) && District::Open(15,34));
+    Run.NextHit = 9999;
+    for (int i=0; i<Encounter::Duration; ++i) Run.Step({});
+    assert(Run.Horde.size()==Encounter::Capacity);
+    assert(Run.State==Phase::Survive);
+    Run.Player = Encounter::Exit;
+    for (int i=0; i<4; ++i)
     {
-        const double Angle = Run.Ticks * 6.0 / (20 * Encounter::Rate);
-        Run.Step({20 * std::cos(Angle) - Run.Player.X, 20 * std::sin(Angle) - Run.Player.Y});
+        Run.Step({});
+        assert(Run.State==Phase::Survive);
+        Run.Vitality[i]=0;
     }
-    assert(Run.State == Phase::Extract);
-    assert(Run.Horde.size() == Encounter::Capacity);
-    for (int Tick = 0; Tick < 400 && !Run.Finished(); ++Tick)
-        Run.Step({-Run.Player.X, 26 - Run.Player.Y});
-    assert(Run.State == Phase::Escaped);
-    std::cout << Run.Horde.size() << " agents, 4 bosses, escape at tick " << Run.Ticks << '\n';
+    Run.Step({});
+    assert(Run.State==Phase::Escaped);
+    std::cout << "Five connected districts, 2048 agents, four boss gate passed\n";
+    for (int i=0;i<12;++i)
+    {
+        Encounter Aim;
+        Aim.Gear.Select(i,0);
+        Aim.Ticks=10;
+        Aim.Bosses[0]={0,6};
+        Controls Shot;
+        Shot.Fire=true;
+        Shot.Yaw=1.57;
+        Aim.Step({},Shot);
+        assert(Aim.Vitality[0]==300);
+        Aim.Ticks+=30;
+        Shot.Yaw=0;
+        Aim.Step({},Shot);
+        assert(Aim.Vitality[0]==300-Weapons[i].Damage);
+        Aim.Gear.Update(50,false,true);
+        assert(!Aim.Gear.Update(51,true,false));
+        Aim.Gear.Update(150,false,false);
+        assert(Aim.Gear.Loaded[i]==Weapons[i].Capacity);
+        assert(Aim.Gear.Reserve[i]==Weapons[i].Capacity*5-2);
+    }
+    std::cout << "12 slots, manual hit and miss, cooldown and reload passed\n";
 
     for (int Slot = 0; Slot < 6; ++Slot)
     {
