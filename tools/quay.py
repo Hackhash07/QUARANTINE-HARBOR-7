@@ -11,7 +11,7 @@ out.mkdir(exist_ok=True)
 rng = random.Random(7)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
-scene.cycles.samples = 12
+scene.cycles.samples = 16
 scene.cycles.max_bounces = 4
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1152
@@ -21,7 +21,7 @@ scene.world = bpy.data.worlds.new("Blue hour")
 scene.world.use_nodes = True
 scene.world.node_tree.nodes.get("Background").inputs[0].default_value = (.044,.078,.13,1)
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.exposure = .7
+scene.view_settings.exposure = .1
 scene.unit_settings.system = "METRIC"
 
 
@@ -162,6 +162,35 @@ for x,y,count in [(-5,-12,2),(5,-1,1),(-5,6,2),(5,14,3),(-5,23,1),(5,28,2),(-5,4
                 box((x+dx,y+side*3.025,z),(.05,.08,2.43),cement)
             box((x,y+side*3.03,z+1.22),(2.5,.11,.11),steel)
 
+# Pipework, repair plates and high-contrast district signage.
+for x in (-6.7,6.7):
+    for y in (-17, 3, 19, 45):
+        for z in (.43,.77):
+            beam((x,y,z),(x,y+6,z),.11,steel)
+        for j in range(4):
+            box((x,y+2*j,.4),(.15,.14,.81),rust)
+for x in (-6,6):
+    box((x,17,4.15),(.44,.44,8.3),steel)
+    beam((x,17,6.2),(.69*x,17,8.1),.25,yellow)
+box((0,17,8.3),(13,.52,1.64),steel)
+for z in (7.55,9.05):
+    box((0,16.7,z),(13,.075,.057),yellow)
+bpy.ops.object.text_add(location=(0,16.69,8.28),rotation=(1.570796,0,0))
+sign = bpy.context.object
+sign.data.body = "QUARANTINE    /    HARBOR  07"
+sign.data.size = .64
+sign.data.align_x = "CENTER"
+sign.data.align_y = "CENTER"
+sign.data.extrude = .015
+sign.data.materials.append(lit)
+bpy.ops.object.convert(target="MESH")
+for x in (-5,5):
+    box((x,16.61,8.28),(.22,.21,.22),red)
+    lamp((x,16.2,8.25),80,(1,.014,.004),.4)
+for j in range(520):
+    x, y = rng.uniform(-7,7), rng.uniform(-9,39)
+    box((x,y,.012),(rng.uniform(.02,.16),rng.uniform(.035,.24),.017),rng.choice([steel,cement,rust]))
+
 rain = material("Rain", (.13,.21,.27), glow=.38)
 for i in range(3300):
     a = Vector((rng.uniform(-13,13),rng.uniform(-7,33),rng.uniform(.25,13)))
@@ -179,6 +208,21 @@ for mat,(verts,faces) in geometry.items():
 
 bpy.ops.export_scene.fbx(filepath=str(out/"Harbor.fbx"), object_types={"MESH"},
     apply_scale_options="FBX_SCALE_UNITS", bake_anim=False)
+# Add atmospheric depth only to the cinematic scene.
+bpy.ops.mesh.primitive_cube_add(size=1,location=(0,54,19))
+fog = bpy.context.object
+fog.name = "Sea mist"
+fog.scale = (215,112,55)
+mist = bpy.data.materials.new("Aerosol")
+mist.use_nodes = True
+tree = mist.node_tree
+tree.nodes.remove(tree.nodes.get("Principled BSDF"))
+volume = tree.nodes.new("ShaderNodeVolumeScatter")
+volume.inputs["Density"].default_value = .013
+volume.inputs["Color"].default_value = (.58,.73,.92,1)
+tree.links.new(volume.outputs[0],tree.nodes.get("Material Output").inputs["Volume"])
+fog.data.materials.append(mist)
+scene.cycles.volume_bounces = 0
 for name,x,y in [("Brineback",.5,2),("Lantern",-9,12),("Undertow",9,11),("Breakwater",0,20)]:
     bpy.ops.import_scene.fbx(filepath=str(root/name.lower()/("SK_"+name+".fbx")))
     for obj in bpy.context.selected_objects:
@@ -225,7 +269,7 @@ cam = scene.camera = bpy.context.object
 cam.data.lens = 33
 cam.data.clip_end = 800
 bpy.context.preferences.filepaths.save_version = 0
-for shot,pos,target in [("Breach",(-2.6,-8.7,1.25),(0,3,2.4)),("District",(52,-54,38),(0,28,4))]:
+for shot,pos,target in [("Breach",(-2.6,-9.5,1.25),(0,3,2.95)),("District",(52,-54,38),(0,28,4))]:
     cam.location = pos
     cam.rotation_euler = (Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler()
     scene.render.filepath = "//"+shot+".png"
