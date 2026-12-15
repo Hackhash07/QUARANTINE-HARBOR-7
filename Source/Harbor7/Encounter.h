@@ -65,7 +65,15 @@ struct Controls
 struct Encounter
 {
     static constexpr int Rate = 30;
-    static constexpr int Duration = 60 * Rate;
+    static constexpr int Evacuation = 5 * Rate;
+    static constexpr const char* Difficulty = "LAST STAND — NIGHTMARE";
+    static constexpr const char* PlayerName = "Elias Ward";
+    static constexpr int Age = 34;
+    static constexpr std::array<const char*,4> Names{
+        "The Drowned Colossus", "The Stalker", "The Siege Titan", "The Plague Mother"};
+    static constexpr std::array<double,4> Heights{28,3.5,9,12};
+    static constexpr std::array<double,4> Speeds{2.3,5.8,2.6,2.1};
+    int Extraction = 0;
     static constexpr int Capacity = 2048;
     static constexpr Point Exit{0, 55};
     Point Player;
@@ -94,7 +102,7 @@ struct Encounter
     int LastCast = -30;
     int Leader = 0;
     std::array<int, 6> Ready{};
-    std::array<int, 4> Vitality{300, 190, 240, 360};
+    std::array<int, 4> Vitality{1800, 650, 1450, 1150};
     std::array<Point, 4> Barriers{{{-2,-8},{2,-8},{2,8},{-2,8}}};
     std::array<bool, 4> Broken{};
 
@@ -104,7 +112,8 @@ struct Encounter
     {
         const double X = std::sin(Keys.Yaw), Y = std::cos(Keys.Yaw);
         const double Slope = std::tan(Keys.Pitch);
-        double Best = 95;
+        const int Slot = Gear.Slot;
+        double Best = Slot == 7 ? 2.8 : Slot == 1 ? 12 : 95;
         int Victim = -1;
         auto Consider = [&](Point Pos, double Radius, double Height, int Id)
         {
@@ -119,7 +128,7 @@ struct Encounter
         for (int i=0; i<4; ++i)
         {
             if (!Broken[i]) Consider(Barriers[i], .8, 1.7, i+4);
-            if (Vitality[i]) Consider(Bosses[i], 1.65, 3.6, i);
+            if (Vitality[i]) Consider(Bosses[i], std::clamp(Heights[i]*.18,.85,4.0), Heights[i], i);
         }
         for (int i=0; i<int(Horde.size()); ++i) Consider(Horde[i], .42, 1.88, 8+i);
         for (double d=.25; d<Best; d+=.25)
@@ -136,12 +145,22 @@ struct Encounter
         Impact = {Player.X+X*Best, Player.Y+Y*Best};
         if (Victim<0) return;
         LastHit = Ticks;
-        if (Victim<4) Vitality[Victim] = std::max(0,Vitality[Victim]-Weapons[Gear.Slot].Damage);
+        if (Victim<4) Vitality[Victim] = std::max(0,Vitality[Victim]-Weapons[Slot].Damage);
         else if (Victim<8) Broken[Victim-4]=true;
         else
         {
             Horde.erase(Horde.begin()+Victim-8);
             ++Kills;
+        }
+        constexpr double Radius[] = {0,1.8,0,.9,4,7,0,1,0,2,1.2,14};
+        if (Radius[Slot]>0)
+        {
+            const auto Before = Horde.size();
+            Horde.erase(std::remove_if(Horde.begin(),Horde.end(),[&](Point P)
+            {
+                return P.Distance(Impact)<=Radius[Slot];
+            }),Horde.end());
+            Kills += int(Before-Horde.size());
         }
     }
 
@@ -151,7 +170,7 @@ struct Encounter
         if (Agent.Distance(Player)>2 && Map.Next[Cell]>=0 && Cell!=Map.Goal)
         {
             const int Dest = Map.Next[Cell];
-            Target = {double(Dest%District::Width-42), double(Dest/District::Width-26)};
+            Target = {double(Dest%District::Width-402), double(Dest/District::Width-402)};
         }
         Point Candidate = Agent;
         Candidate.Approach(Target,Travel);
@@ -204,8 +223,8 @@ struct Encounter
     void SeparateCrowd()
     {
         constexpr int Width = District::Width;
-        std::array<int, District::Cells> Heads;
-        Heads.fill(-1);
+        static thread_local std::vector<int> Heads(District::Cells, -1);
+        std::fill(Heads.begin(), Heads.end(), -1);
         std::array<int, Capacity> Links;
         for (int i = 0; i < static_cast<int>(Horde.size()); ++i)
         {
@@ -273,13 +292,13 @@ struct Encounter
             if (!Broken[i] && Player.Distance(Barriers[i]) < 1.2) Player = Previous;
 
         Map.Route(District::Cell(Player.X,Player.Y));
-        if (Ticks >= Duration && Defeated()==4) State = Phase::Extract;
-        if (State == Phase::Survive && Ticks % 3 == 0)
+        if (Defeated()==4) State = Phase::Extract;
+        if (Ticks % 3 == 0)
         {
             for (int Index = 0; Index < 4 && Horde.size() < Capacity; ++Index)
             {
                 const int Cell = Map.Walkable[(SpawnSequence++ * 977u) % Map.Walkable.size()];
-                Point Spawn{double(Cell%District::Width-42), double(Cell/District::Width-26)};
+                Point Spawn{double(Cell%District::Width-402), double(Cell/District::Width-402)};
                 if (Spawn.Distance(Player)>10 && Map.Next[Cell]>=0) Horde.push_back(Spawn);
             }
         }
@@ -305,10 +324,11 @@ struct Encounter
                 // Intercept, flank, and guard the escape route during another boss's rush.
                 if (Index == 1) Target.X += 4 * (Player.X - Previous.X) * Rate / 6;
                 if (Index == 2) Target.Y += 4;
-                if (Index == 3 && State == Phase::Extract) Target = Exit;
+                if (Index == 3 && Ticks%120==0 && Horde.size()<Capacity)
+                    Horde.push_back(Boss);
             }
             if (Ticks >= FrozenUntil || Boss.Distance(Player) > 10)
-                Follow(Boss, Target, (Rush ? 7.0 : 2.2) / Rate);
+                Follow(Boss, Target, Speeds[Index] * (Rush ? 2.2 : 1.0) / Rate);
             for (int i = 0; i < 4; ++i)
                 if (Boss.Distance(Barriers[i]) < 1.8) Broken[i] = true;
             if (Boss.Distance(Player) < 2) Damage = 20;
@@ -320,7 +340,10 @@ struct Encounter
         }
         if (!Health) State = Phase::Lost;
         else if (State == Phase::Extract && Player.Distance(Exit) < 2)
-            State = Phase::Escaped;
+        {
+            if (++Extraction >= Evacuation) State = Phase::Escaped;
+        }
+        else Extraction = 0;
     }
 };
 }

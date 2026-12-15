@@ -12,12 +12,18 @@ struct Weapon
 
 // Fictional balance values in simulation ticks.
 inline constexpr std::array<Weapon, 12> Weapons{{
-    {"Kestrel", 16, 24, 6, 32}, {"Siren", 30, 15, 3, 44},
-    {"Redwake", 8, 65, 15, 55}, {"Jetty", 40, 12, 2, 52},
-    {"Foghorn", 6, 90, 21, 66}, {"Mariner", 24, 29, 5, 42},
-    {"Whitecap", 20, 38, 8, 38}, {"Tempest", 54, 14, 3, 70},
-    {"Osprey", 10, 74, 14, 46}, {"Riptide", 32, 20, 4, 48},
-    {"Sounder", 12, 47, 10, 34}, {"Leviathan", 4, 135, 27, 72}
+    {"AR-7 Revenant", 30, 26, 4, 42},
+    {"M-90 Butcher", 8, 95, 15, 54},
+    {"Dagger .50", 12, 48, 8, 28},
+    {"HMG-350 Devastator", 90, 24, 3, 74},
+    {"RPG-9 Leviathan", 1, 280, 30, 65},
+    {"MX-20 Thunderstorm", 6, 85, 17, 60},
+    {"Vanguard Bow", 1, 125, 12, 18},
+    {"V-8 Chainsaw", 85, 33, 2, 44},
+    {"HELIOS-X", 75, 19, 1, 70},
+    {"Mjolnir Rail Cannon", 4, 230, 25, 62},
+    {"CERBERUS Minigun", 150, 16, 1, 95},
+    {"Blackstar", 2, 490, 48, 90}
 }};
 
 struct Loadout
@@ -33,7 +39,7 @@ struct Loadout
         for (int i = 0; i < 12; ++i)
         {
             Loaded[i] = Weapons[i].Capacity;
-            Reserve[i] = Loaded[i]*5;
+            Reserve[i] = i == 11 ? 0 : Loaded[i]*5;
         }
     }
 

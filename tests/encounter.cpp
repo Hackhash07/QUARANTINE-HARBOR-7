@@ -29,7 +29,7 @@ int main()
         assert(Run.Map.Next[District::Cell(P.X,P.Y)]>=0);
     assert(!District::Open(15,0) && District::Open(15,34));
     Run.NextHit = 9999;
-    for (int i=0; i<Encounter::Duration; ++i) Run.Step({});
+    for (int i=0; i<60*Encounter::Rate; ++i) Run.Step({});
     assert(Run.Horde.size()==Encounter::Capacity);
     assert(Run.State==Phase::Survive);
     Run.Player = Encounter::Exit;
@@ -40,26 +40,39 @@ int main()
         Run.Vitality[i]=0;
     }
     Run.Step({});
+    assert(Run.State==Phase::Extract && Run.Extraction==1);
+    Run.Player = {};
+    Run.Step({});
+    assert(Run.Extraction==0);
+    Run.Player = Encounter::Exit;
+    for (int i=0; i<Encounter::Evacuation; ++i) Run.Step({});
     assert(Run.State==Phase::Escaped);
+    assert(Run.Defeated()==4);
     std::cout << "Five connected districts, 2048 agents, four boss gate passed\n";
     for (int i=0;i<12;++i)
     {
         Encounter Aim;
         Aim.Gear.Select(i,0);
         Aim.Ticks=10;
-        Aim.Bosses[0]={0,6};
+        Aim.Bosses[0]={0,2};
         Controls Shot;
         Shot.Fire=true;
-        Shot.Yaw=1.57;
+        Shot.Yaw=3.14;
         Aim.Step({},Shot);
-        assert(Aim.Vitality[0]==300);
-        Aim.Ticks+=30;
+        assert(Aim.Vitality[0]==1800);
+        if (Weapons[i].Capacity==1) Aim.Gear.Update(12,false,true);
+        Aim.Ticks+=95;
         Shot.Yaw=0;
         Aim.Step({},Shot);
-        assert(Aim.Vitality[0]==300-Weapons[i].Damage);
-        Aim.Gear.Update(50,false,true);
-        assert(!Aim.Gear.Update(51,true,false));
-        Aim.Gear.Update(150,false,false);
+        assert(Aim.Vitality[0]==1800-Weapons[i].Damage);
+        Aim.Gear.Update(110,false,true);
+        assert(!Aim.Gear.Update(111,true,false));
+        Aim.Gear.Update(230,false,false);
+        if (i==11)
+        {
+            assert(Aim.Gear.Loaded[i]==0 && Aim.Gear.Reserve[i]==0);
+            continue;
+        }
         assert(Aim.Gear.Loaded[i]==Weapons[i].Capacity);
         assert(Aim.Gear.Reserve[i]==Weapons[i].Capacity*5-2);
     }

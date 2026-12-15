@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -7,24 +8,41 @@ namespace Harbor
 {
 struct District
 {
-    static constexpr int Width = 85;
-    static constexpr int Cells = Width * 101;
+    static constexpr int Width = 805;
+    static constexpr int Cells = Width * Width;
     static int Cell(double X, double Y)
     {
-        return int(std::round(X))+42 + (int(std::round(Y))+26)*Width;
+        return int(std::round(X))+402 + (int(std::round(Y))+402)*Width;
     }
 
     static const char* Name(double X, double Y)
     {
-        if (Y >= 54) return X < 0 ? "Old Customs" : "Market Row";
-        if (X < -16) return "West Foundry";
-        if (X > 16) return "East Freight";
-        return "Quarantine Pier";
+        if (Y < -80) return "Collapsed Bridge";
+        if (Y < 80) return "Industrial Harbor";
+        if (X < -90) return "Seaview Grand Hotel";
+        if (X > 90) return "Abandoned Metro";
+        return "Flooded Boulevard";
     }
 
     static bool Open(double X, double Y)
     {
-        if (std::abs(X)>39 || Y < -24 || Y > 72) return false;
+        if (std::abs(X)>400 || std::abs(Y)>400) return false;
+        if (Y < -24)
+        {
+            if (std::abs(X)>12) return false;
+            if (Y < -152 && Y > -180 && X < 3) return false;
+            if (Y < -266 && Y > -298 && X > -4) return false;
+            return true;
+        }
+        if (Y >= 54)
+        {
+            if (Y < 99)
+                return std::abs(std::remainder(Y-62,15.0)) > 5.7 ||
+                    std::abs(std::remainder(X,12.0)) > 5.3 || std::abs(X)>89;
+            if (std::abs(X)<90 && std::abs(X)>15)
+                return std::abs(std::remainder(Y-120,40.0))>13;
+            return true;
+        }
         const double Side = std::abs(X);
         if (Y >= 54)
         {
@@ -49,16 +67,22 @@ struct District
     // One shared breadth-first field for the horde. Rebuild on cell transitions.
     std::vector<int> Next = std::vector<int>(Cells,-1);
     std::vector<int> Walkable;
+    std::vector<unsigned char> Land = std::vector<unsigned char>(Cells);
     int Goal = -1;
     District()
     {
         for (int i=0; i<Cells; ++i)
-            if (Open(i%Width-42, i/Width-26)) Walkable.push_back(i);
+            if (Open(i%Width-402, i/Width-402))
+            {
+                Land[i] = 1;
+                if (std::abs(i%Width-402)<40 && std::abs(i/Width-402)<56)
+                    Walkable.push_back(i);
+            }
     }
 
     void Route(int Target)
     {
-        if (Goal == Target) return;
+        if (Goal == Target || !Land[Target]) return;
         Goal = Target;
         std::fill(Next.begin(), Next.end(), -1);
         std::vector<int> Queue{Goal};
@@ -68,7 +92,7 @@ struct District
             const int From = Queue[i];
             for (int To : {From+1, From-1, From-Width, From+Width})
             {
-                if (To<0 || To>=Cells || Next[To]>=0 || !Open(To%Width-42,To/Width-26)) continue;
+                if (To<0 || To>=Cells || Next[To]>=0 || !Land[To]) continue;
                 Next[To] = From;
                 Queue.push_back(To);
             }
