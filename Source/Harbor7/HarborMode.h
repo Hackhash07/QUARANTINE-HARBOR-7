@@ -31,6 +31,11 @@ private:
     UPROPERTY()
     TObjectPtr<class UInstancedStaticMeshComponent> Crowd;
 
+    UPROPERTY()
+    TObjectPtr<class ADirectionalLight> SkyLightActor;
+
+    bool CastQueued = false;
+    bool HealQueued = false;
     double Elapsed = 0;
     void UpdateMarkers();
 };

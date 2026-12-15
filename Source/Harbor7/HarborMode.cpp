@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -35,7 +36,7 @@ void AHarborMode::BeginPlay()
         PC->bAutoManageActiveCameraTarget = false;
         PC->SetViewTarget(Camera);
     }
-    World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-55, 35, 0));
+    SkyLightActor = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-55, 35, 0));
     AActor* Display = World->SpawnActor<AActor>();
     Crowd = NewObject<UInstancedStaticMeshComponent>(Display);
     Display->SetRootComponent(Crowd);
@@ -54,17 +55,25 @@ void AHarborMode::Tick(float DeltaSeconds)
     {
         Round = Harbor::Encounter{};
         Elapsed = 0;
+        CastQueued = HealQueued = false;
         UpdateMarkers();
     }
     if (Round.Finished()) return;
     const auto Held = [PC](FKey Key) { return PC->IsInputKeyDown(Key) ? 1.0 : 0.0; };
     const Harbor::Point Input{Held(EKeys::D) - Held(EKeys::A), Held(EKeys::W) - Held(EKeys::S)};
+    const FKey Slots[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six};
+    for (int i = 0; i < 6; ++i)
+        if (PC->WasInputKeyJustPressed(Slots[i])) Round.Selected = i;
+    CastQueued |= PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+    HealQueued |= PC->WasInputKeyJustPressed(EKeys::H);
     const double Step = 1.0 / Harbor::Encounter::Rate;
     Elapsed += FMath::Min(DeltaSeconds, .25f);
     if (Elapsed < Step) return;
     while (Elapsed >= Step)
     {
-        Round.Step(Input);
+        Round.Step(Input, {CastQueued || PC->IsInputKeyDown(EKeys::SpaceBar),
+                           PC->IsInputKeyDown(EKeys::LeftShift), HealQueued});
+        CastQueued = HealQueued = false;
         Elapsed -= Step;
     }
     UpdateMarkers();
@@ -72,6 +81,8 @@ void AHarborMode::Tick(float DeltaSeconds)
 
 void AHarborMode::UpdateMarkers()
 {
+    if (SkyLightActor)
+        SkyLightActor->GetLightComponent()->SetIntensity(Round.Flash() ? 42.f : 5.f);
     TArray<FTransform> Poses;
     Poses.Reserve(10 + Round.Horde.size());
     auto Add = [&Poses](Harbor::Point P, FVector Size, float Height, double Angle = 0)
@@ -83,7 +94,22 @@ void AHarborMode::UpdateMarkers()
     Add(Round.Exit, FVector(.4, 4, 1), 50);
     for (double Side : {-1.0, 1.0})
         Add({Side * 1.8, 25}, FVector(2, .4, 1), 50);
-    for (auto Boss : Round.Bosses) Add(Boss, FVector(2.6, 2.6, 4), 200);
+    for (int i = 0; i < 4; ++i)
+    {
+        if (Round.Vitality[i])
+            Add(Round.Bosses[i], FVector(2.6, 2.6, 4), 200, Round.Leader == i ? 45 : 0);
+        if (!Round.Broken[i]) Add(Round.Barriers[i], FVector(1.5, 1.5, 1), 50);
+    }
+    if (Round.LastPower >= 0 && Round.Ticks - Round.LastCast < 5)
+    {
+        const double Radius = FMath::Max(1.0, Harbor::Arsenal[Round.LastPower].Reach);
+        for (int i = 0; i < 36; ++i)
+        {
+            const double Angle = 2 * PI * i / 36;
+            Add({Round.Player.X + Radius * FMath::Cos(Angle), Round.Player.Y + Radius * FMath::Sin(Angle)},
+                FVector(.2, .2, .2), 35);
+        }
+    }
     for (auto Agent : Round.Horde) Add(Agent, FVector(.45, .45, 1.7), 85);
     if (Crowd->GetInstanceCount() > Poses.Num()) Crowd->ClearInstances();
     while (Crowd->GetInstanceCount() < Poses.Num())
@@ -107,7 +133,33 @@ void AHarborHUD::DrawHUD()
         case Harbor::Phase::Lost: Objective = TEXT("Overrun"); break;
         case Harbor::Phase::Escaped: Objective = TEXT("Evacuated"); break;
     }
-    DrawRect(FLinearColor::Black, 0, 0, Canvas->SizeX, 45);
-    DrawText(FString::Printf(TEXT("%s    HP %d    Crowd %d    WASD move    R restart"),
-        *Objective, Round.Health, int32(Round.Horde.size())), FLinearColor::White, 18, 12, nullptr, 1.3f);
+    const float W = Canvas->SizeX;
+    const float H = Canvas->SizeY;
+    const float Scale = FMath::Clamp(W / 1100.f, .55f, 1.5f);
+    const FLinearColor Accent(.17f,.91f,.79f);
+    const FLinearColor Panel(.008f,.022f,.033f,.92f);
+    DrawRect(Panel, 0, 0, W, 64*Scale);
+    DrawText(FString::Printf(TEXT("HARBOR 07    %s    HP %d    Energy %d    Stamina %d    Kits %d    Cleared %d"),
+        *Objective, Round.Health, Round.Energy, Round.Stamina, Round.Kits, Round.Kills),
+        Accent, 16*Scale, 8*Scale, nullptr, Scale*1.2f);
+    const TCHAR* Names[] = {TEXT("Brineback"), TEXT("Lantern"), TEXT("Undertow"), TEXT("Breakwater")};
+    for (int i = 0; i < 4; ++i)
+    {
+        DrawText(FString::Printf(TEXT("%s %d"), Names[i], Round.Vitality[i]),
+            Round.Leader == i && Round.Vitality[i] ? FLinearColor::Yellow : FLinearColor::White,
+            16*Scale + W*i/4, 36*Scale, nullptr, Scale);
+    }
+    DrawRect(Panel, 0, H-70*Scale, W, 70*Scale);
+    for (int i = 0; i < 6; ++i)
+    {
+        const auto& Skill = Harbor::Arsenal[i];
+        const int Delay = FMath::Max(0, Round.Ready[i]-Round.Ticks);
+        const FString Status = Delay ? FString::Printf(TEXT("%.1fs"), Delay/30.f) :
+            FString::Printf(TEXT("%d EN"), Skill.Cost);
+        DrawText(FString::Printf(TEXT("%d  %s  %s"), i+1, UTF8_TO_TCHAR(Skill.Name), *Status),
+            Round.Selected == i ? Accent : FLinearColor::White, 10*Scale + W*i/6,
+            H-57*Scale, nullptr, Scale);
+    }
+    DrawText(TEXT("WASD  Move     Shift  Sprint     Space  Cast     H  Heal     R  Restart"),
+        FLinearColor::White, 10*Scale, H-28*Scale, nullptr, Scale);
 }
