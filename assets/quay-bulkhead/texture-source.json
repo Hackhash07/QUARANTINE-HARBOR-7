@@ -1,0 +1,24 @@
+{
+  "credit": "Powered by Poly Haven",
+  "asset": "https://polyhaven.com/a/green_metal_rust",
+  "author": "Rob Tuytel",
+  "license": "CC0-1.0",
+  "files": {
+    "green_metal_rust_diff_2k.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_diff_2k.jpg",
+      "md5": "fed1afb0e3b6f5a5710cee229fd54897"
+    },
+    "green_metal_rust_arm_2k.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_arm_2k.jpg",
+      "md5": "d2b0d367da9f077b0f5727be761896fa"
+    },
+    "green_metal_rust_nor_gl_2k.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/green_metal_rust/green_metal_rust_nor_gl_2k.png",
+      "md5": "7e6eb0c41507137b07c84a4f8956dcb4"
+    },
+    "green_metal_rust_nor_dx_2k.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/green_metal_rust/green_metal_rust_nor_dx_2k.png",
+      "md5": "7c87ceeae402d844cb13633c07d0d70b"
+    }
+  }
+}
