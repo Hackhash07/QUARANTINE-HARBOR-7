@@ -1,4 +1,7 @@
 #include "HarborMode.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -43,7 +46,42 @@ void AHarborMode::BeginPlay()
     Crowd->SetStaticMesh(Marker);
     Crowd->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Crowd->RegisterComponent();
+    LoadCast(Display);
     UpdateMarkers();
+}
+
+void AHarborMode::LoadCast(AActor* Display)
+{
+    // Keep the CPU prototype usable in a clean checkout before FBX import.
+    const TCHAR* Names[] = {TEXT("Brineback"), TEXT("Lantern"), TEXT("Undertow"),
+                            TEXT("Breakwater"), TEXT("Zombie")};
+    for (int i = 0; i < 5; ++i)
+    {
+        const FString Name = Names[i];
+        const FString Folder = i == 4 ? TEXT("/Game/Harbor7/Private/Zombie/") :
+            FString::Printf(TEXT("/Game/Harbor7/Cast/%s/"), Names[i]);
+        const FString MeshPath = Folder + TEXT("SK_") + Name + TEXT(".SK_") + Name;
+        const FString ClipPath = i == 4 ? Folder + TEXT("Walk/A_Walk.A_Walk") :
+            Folder + TEXT("A_") + Name + TEXT(".A_") + Name;
+        auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath, nullptr, LOAD_NoWarn);
+        auto* Clip = LoadObject<UAnimSequence>(nullptr, *ClipPath, nullptr, LOAD_NoWarn);
+        const int Count = i == 4 ? 24 : 1;
+        for (int j = 0; j < Count; ++j)
+        {
+            if (!Mesh || !Clip || Mesh->GetSkeleton() != Clip->GetSkeleton())
+            {
+                CastMeshes.Add(nullptr);
+                continue;
+            }
+            auto* Skin = NewObject<USkeletalMeshComponent>(Display);
+            Skin->SetSkeletalMesh(Mesh);
+            Skin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Skin->RegisterComponent();
+            Skin->PlayAnimation(Clip, true);
+            Skin->SetPosition(Clip->GetPlayLength() * j / Count, false);
+            CastMeshes.Add(Skin);
+        }
+    }
 }
 
 void AHarborMode::Tick(float DeltaSeconds)
@@ -94,9 +132,21 @@ void AHarborMode::UpdateMarkers()
     Add(Round.Exit, FVector(.4, 4, 1), 50);
     for (double Side : {-1.0, 1.0})
         Add({Side * 1.8, 25}, FVector(2, .4, 1), 50);
+    auto Place = [this](int Index, Harbor::Point P, bool Visible)
+    {
+        auto* Skin = CastMeshes[Index].Get();
+        if (!Skin) return false;
+        Skin->SetVisibility(Visible);
+        if (Visible)
+        {
+            const FVector Direction(Round.Player.Y - P.Y, Round.Player.X - P.X, 0);
+            Skin->SetWorldLocationAndRotation(FVector(P.Y * 100, P.X * 100, 0), Direction.Rotation());
+        }
+        return true;
+    };
     for (int i = 0; i < 4; ++i)
     {
-        if (Round.Vitality[i])
+        if (!Place(i, Round.Bosses[i], Round.Vitality[i] > 0) && Round.Vitality[i])
             Add(Round.Bosses[i], FVector(2.6, 2.6, 4), 200, Round.Leader == i ? 45 : 0);
         if (!Round.Broken[i]) Add(Round.Barriers[i], FVector(1.5, 1.5, 1), 50);
     }
@@ -110,7 +160,14 @@ void AHarborMode::UpdateMarkers()
                 FVector(.2, .2, .2), 35);
         }
     }
-    for (auto Agent : Round.Horde) Add(Agent, FVector(.45, .45, 1.7), 85);
+    int Slot = 4;
+    for (auto Agent : Round.Horde)
+    {
+        if (Slot < CastMeshes.Num() && Agent.Distance(Round.Player) < 12 &&
+            Place(Slot++, Agent, true)) continue;
+        Add(Agent, FVector(.45, .45, 1.7), 85);
+    }
+    while (Slot < CastMeshes.Num()) Place(Slot++, {}, false);
     if (Crowd->GetInstanceCount() > Poses.Num()) Crowd->ClearInstances();
     while (Crowd->GetInstanceCount() < Poses.Num())
         Crowd->AddInstance(Poses[Crowd->GetInstanceCount()]);

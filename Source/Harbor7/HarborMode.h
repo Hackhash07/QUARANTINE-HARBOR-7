@@ -34,6 +34,10 @@ private:
     UPROPERTY()
     TObjectPtr<class ADirectionalLight> SkyLightActor;
 
+    UPROPERTY()
+    TArray<TObjectPtr<class USkeletalMeshComponent>> CastMeshes;
+
+    void LoadCast(AActor* Display);
     bool CastQueued = false;
     bool HealQueued = false;
     double Elapsed = 0;

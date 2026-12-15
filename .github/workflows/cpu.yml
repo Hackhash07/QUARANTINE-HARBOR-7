@@ -11,3 +11,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/check.py
+      - name: Check combat simulation with sanitizers
+        run: |
+          clang++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -ISource/Harbor7 tests/encounter.cpp -o "$RUNNER_TEMP/encounter"
+          "$RUNNER_TEMP/encounter"
