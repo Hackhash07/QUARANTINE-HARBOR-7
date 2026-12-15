@@ -1,5 +1,13 @@
 # QUARANTINE · HARBOR-7
 
+[Cloud options, build and streaming](docs/cloud.md) · [UE 5.8 project](Harbor7.uproject) · [Brineback skeletal FBX](assets/brineback/SK_Brineback.fbx)
+
+Run `python3 tools/check.py` for the standalone C++ survival tests and texture verification. The diagnostic encounter starts four pursuers and grows to 2,048 crowd agents. Move with WASD, survive 60 seconds and escape north. R restarts the round. UE rendering, packaging and browser play await workstation validation.
+
+Rebuild the original six-legged Brineback prototype with `blender -b --factory-startup --python-exit-code 1 -P tools/brineback.py`. This exports the rig and idle, reimports the FBX and checks weights, loop closure and sampled foot positions.
+
+## Flood door
+
 First environment asset for a UE5 survival game. The closed flood door is a static prop with a bottom-centre pivot and one simple convex collision box. Its wheel and leaf are fixed. The scene includes a preview floor, camera and lights excluded from the FBX.
 
 ![Harbor 07 flood door](assets/quay-bulkhead/preview.png)

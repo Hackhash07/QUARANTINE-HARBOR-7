@@ -2,7 +2,7 @@
 
 ## Verify the first prop in UE5
 
-Blender 5.3 generated and reimported the mesh on macOS. Epic Games Launcher was present. Unreal Editor and a project file were not found during the initial check. This repository currently contains the asset pipeline. Runtime gameplay and editor import remain unverified.
+Blender 5.3 generated and reimported the mesh on macOS. Epic Games Launcher was present. Unreal Editor and a project file were not found during the initial check. The [cloud guide](cloud.md) covers the new UE project and diagnostic encounter. Runtime gameplay and editor import remain unverified.
 
 1. In Epic Games Launcher → Unreal Engine → Library, install an editor compatible with the target project if needed. Open the Harbor-7 project when available, or use a blank test project for import.
 2. Enable Python Editor Script Plugin and Editor Scripting Utilities, restart, then choose Tools → Execute Python Script and select [import_ue.py](../tools/import_ue.py). Existing destination assets are skipped. Check the Output Log. Importer defaults vary between UE versions.
@@ -19,4 +19,4 @@ The public Fab listings below showed free UE samples. Account entitlements, exac
 - Sign into [Mixamo](https://www.mixamo.com/) with an Adobe ID. First search for Zombie Idle, Zombie Walk, Zombie Run and Zombie Attack. These are search targets pending catalog verification. Use the same humanoid for every clip. Download FBX Binary at 30 fps, With Skin for the first reference and Without Skin for subsequent clips. Choose In Place for movement driven by the character controller. Import clips against the reference skeleton, match retarget poses and map hips, spine and limbs in UE IK Rig and IK Retargeter. Check foot sliding and loop seams. [Adobe FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
 - [Blender](https://github.com/blender/blender) background Python handles repeatable builds. [Blender MCP](https://github.com/ahujasid/mcp-for-blender) supports live scene inspection and camera views. The current build runs independently of an MCP server.
 
-Next test a dock lane with four concurrent boss spawn zones and progressively larger Mass crowds. Record CPU and GPU frame times, crowd counts and animation costs before setting population budgets. Use custom Blender armatures for non-humanoid bosses. No boss, horde simulation, acquired marketplace pack or Mixamo clip is included in this milestone.
+The CPU encounter and Brineback rig are now in the repository. Next validate the UE build, attach the skeletal mesh to a boss and compare AI and rendering costs at increasing crowd sizes. Marketplace and Mixamo assets remain pending authenticated acquisition.
