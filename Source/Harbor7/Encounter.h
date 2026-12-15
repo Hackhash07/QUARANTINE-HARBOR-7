@@ -73,6 +73,7 @@ struct Encounter
     int Stamina = 100;
     int Kits = 2;
     int Kills = 0;
+    int SpawnSequence = 0;
     int WardUntil = 0;
     int FrozenUntil = 0;
     int NextCast = 0;
@@ -130,6 +131,51 @@ struct Encounter
         if (Effect == Power::Drain && Hits) Health = std::min(100, Health + std::min(12, Hits*3));
     }
 
+    // One-metre grid. Bound local work even when a rush packs a single cell.
+    void SeparateCrowd()
+    {
+        constexpr int Width = 60;
+        std::array<int, Width * Width> Heads;
+        Heads.fill(-1);
+        std::array<int, Capacity> Links;
+        for (int i = 0; i < static_cast<int>(Horde.size()); ++i)
+        {
+            Point& Agent = Horde[i];
+            const int Cell = int(Agent.X+30) + int(Agent.Y+30)*Width;
+            Point Push;
+            for (int Row = -1; Row <= 1; ++Row)
+            {
+                for (int Col = -1; Col <= 1; ++Col)
+                {
+                    int Other = Heads[Cell + Row*Width + Col];
+                    for (int k = 0; k < 8 && Other >= 0; ++k, Other = Links[Other])
+                    {
+                        const double X = Agent.X - Horde[Other].X;
+                        const double Y = Agent.Y - Horde[Other].Y;
+                        const double Squared = X*X + Y*Y;
+                        if (Squared >= .36) continue;
+                        if (Squared < 1e-8)
+                        {
+                            Push.X += (i%2 ? .1 : -.1);
+                            Push.Y += (i%3 ? -.06 : .06);
+                            continue;
+                        }
+                        const double Amount = (.6 / std::sqrt(Squared) - 1) * .48;
+                        Push.X += X * Amount;
+                        Push.Y += Y * Amount;
+                    }
+                }
+            }
+            if (Ticks >= FrozenUntil || Agent.Distance(Player) > 10)
+            {
+                Agent.X = std::clamp(Agent.X + std::clamp(Push.X, -.12, .12), -28.0, 28.0);
+                Agent.Y = std::clamp(Agent.Y + std::clamp(Push.Y, -.12, .12), -28.0, 28.0);
+            }
+            Links[i] = Heads[Cell];
+            Heads[Cell] = i;
+        }
+    }
+
     bool Finished() const { return State == Phase::Lost || State == Phase::Escaped; }
 
     void Step(Point Input, Controls Keys = {})
@@ -160,11 +206,12 @@ struct Encounter
         {
             for (int Index = 0; Index < 4 && Horde.size() < Capacity; ++Index)
             {
-                const double Angle = Horde.size() * 2.399963229728653;
+                const double Angle = SpawnSequence++ * 2.399963229728653;
                 Horde.push_back({28 * std::cos(Angle), 28 * std::sin(Angle)});
             }
         }
 
+        if (Ticks % 2 == 0) SeparateCrowd();
         int Damage = 0;
         for (Point& Agent : Horde)
         {

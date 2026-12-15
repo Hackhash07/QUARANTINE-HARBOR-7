@@ -5,6 +5,12 @@
 int main()
 {
     using namespace Harbor;
+    Encounter Packed;
+    Packed.Horde = {{0,0}, {0,0}, {28,28}, {28,28}, {-28,-28}, {-28,-28}};
+    Packed.SeparateCrowd();
+    assert(Packed.Horde[0].Distance(Packed.Horde[1]) > .05);
+    for (auto Agent : Packed.Horde)
+        assert(std::abs(Agent.X) <= 28 && std::abs(Agent.Y) <= 28);
     Encounter Idle;
     const auto Start = Idle.Bosses;
     Idle.Step({1, 1});
