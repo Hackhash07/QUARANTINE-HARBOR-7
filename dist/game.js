@@ -518,6 +518,33 @@ function showHitMarker(critical = false) {
     hitMarker.style.transform = "scale(1.2)";
   }, 75);
 }
+// Physical-looking impact decals. Bounded lifetime and count prevent scene buildup.
+const impactDecals = [];
+function impactScorch(position, energy = false) {
+  if (cpu || !s || !position) return;
+  const decal = B.MeshBuilder.CreateDisc("impact-scorch", {
+    radius: energy ? 0.19 : 0.115, tessellation: 12,
+    sideOrientation: B.Mesh.DOUBLESIDE
+  }, s);
+  decal.position.copyFrom(position);
+  decal.position.y += 0.015;
+  decal.rotation.x = Math.PI / 2;
+  const material = impactScorch.materials ||= [];
+  const index = energy ? 1 : 0;
+  if (!material[index]) {
+    const m = new B.StandardMaterial(energy ? "plasma-impact" : "bullet-impact", s);
+    m.diffuseColor = energy ? new C(0.06, 0.32, 0.41) : new C(0.035, 0.027, 0.025);
+    m.emissiveColor = energy ? new C(0.015, 0.14, 0.2) : new C(0, 0, 0);
+    m.specularColor = new C(0, 0, 0);
+    m.alpha = energy ? 0.62 : 0.73;
+    m.backFaceCulling = false;
+    material[index] = m;
+  }
+  decal.material = material[index];
+  decal.isPickable = false;
+  impactDecals.push({ mesh: decal });
+  while (impactDecals.length > 36) impactDecals.shift().mesh.dispose();
+}
 function shoot(i) {
   let k = kit[i],
     bomb = i === -1;
@@ -582,6 +609,7 @@ function shoot(i) {
     }
     else if (object) {
       impactSparks(impact, i >= 8);
+      impactScorch(impact, i >= 8);
       port.smash(object);
     }
   }
