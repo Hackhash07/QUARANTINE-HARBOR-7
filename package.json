@@ -1,0 +1,21 @@
+{
+  "name": "harbor",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --check dist/game.js && node --check dist/world.js && node --check dist/kit.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "babylonjs": "^8.32.0",
+    "babylonjs-loaders": "^8.32.0",
+    "recast-detour": "^1.6.4"
+  }
+}
