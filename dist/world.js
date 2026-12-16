@@ -134,7 +134,19 @@ export function harbor(s, R, nav, cam, cpu) {
       shape.push(new V(x + Math.cos(a) * r * wobble, 0.018 + i * 0.000002,
         z + Math.sin(a) * r * 0.48 * wobble));
     }
-    const p = M.CreatePolygon("asphalt-puddle", { shape, sideOrientation: B.Mesh.DOUBLESIDE }, s);
+    // Manual triangle fan avoids the optional earcut dependency of CreatePolygon.
+    const p = new B.Mesh("asphalt-puddle", s);
+    const positions = [x, 0.018 + i * 0.000002, z];
+    for (const v of shape) positions.push(v.x, v.y, v.z);
+    const indices = [];
+    for (let k = 0; k < 12; k++) indices.push(0, (k + 1) % 12 + 1, k + 1);
+    const normals = [];
+    B.VertexData.ComputeNormals(positions, indices, normals);
+    const data = new B.VertexData();
+    data.positions = positions;
+    data.indices = indices;
+    data.normals = normals;
+    data.applyToMesh(p);
     p.material = puddleMat;
     p.isPickable = false;
     puddles.push(p);
