@@ -170,6 +170,33 @@ export function harbor(s, R, nav, cam, cpu) {
       box(i * 41, 0.32, j, 0.38, 0.64, 0.38, yellow);
     }
   }
+  // Asphalt wear: deterministic dark patches around the industrial vehicle lanes.
+  // Shared material and merged meshes keep the rendering cost bounded.
+  const grimeMat = new B.StandardMaterial("asphalt-grime", s);
+  grimeMat.diffuseColor = new C(0.045, 0.058, 0.062);
+  grimeMat.specularColor = new C(0.02, 0.025, 0.03);
+  grimeMat.alpha = 0.38;
+  grimeMat.backFaceCulling = false;
+  grimeMat.disableDepthWrite = true;
+  const grimeMeshes = [];
+  for (let i = 0; i < 52; i++) {
+    const x = (i % 2 ? 1 : -1) * (6.1 + (i % 9) * 0.68);
+    const z = -46 + ((i * 37) % 93);
+    const patch = M.CreateDisc("oil-stain", {
+      radius: 0.3 + (i % 7) * 0.16, tessellation: 12,
+      sideOrientation: B.Mesh.DOUBLESIDE,
+    }, s);
+    patch.rotation.x = Math.PI / 2;
+    patch.scaling.y = 0.45 + (i % 4) * 0.16;
+    patch.position.set(x, 0.015, z);
+    patch.material = grimeMat;
+    patch.isPickable = false;
+    grimeMeshes.push(patch);
+  }
+  if (grimeMeshes.length > 1) {
+    const merged = B.Mesh.MergeMeshes(grimeMeshes, true, true);
+    if (merged) { merged.name = "merged-asphalt-wear"; merged.isPickable = false; }
+  }
   for (let z = -40; z <= 40; z += 20) for (let x of [-5.2, 5.2]) lamp(x, z);
   function container(x, z, level, c) {
     let y = 1.44 + level * 2.91,
