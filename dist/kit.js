@@ -37,6 +37,38 @@ export function equipment(s, cam) {
     lens = paint("#173e54");
   lens.specularColor = new C(0.85, 0.94, 1);
   lens.specularPower = 120;
+  // Reusable illuminated reflex reticle: one texture/material for all weapons.
+  // A dynamic canvas is created once, never recreated on weapon switching.
+  const reticleTexture = new B.DynamicTexture("optic-reticle", { width: 256, height: 256 }, s, false);
+  const reticleCanvas = reticleTexture.getContext();
+  reticleCanvas.clearRect(0, 0, 256, 256);
+  reticleCanvas.strokeStyle = "rgba(255,82,40,0.82)";
+  reticleCanvas.lineWidth = 3;
+  reticleCanvas.beginPath();
+  reticleCanvas.arc(128, 128, 45, 0, Math.PI * 2);
+  reticleCanvas.stroke();
+  reticleCanvas.strokeStyle = "rgba(255,102,48,0.95)";
+  reticleCanvas.lineWidth = 4;
+  for (const [x1, y1, x2, y2] of [[128,58,128,96],[128,160,128,198],[58,128,96,128],[160,128,198,128]]) {
+    reticleCanvas.beginPath();
+    reticleCanvas.moveTo(x1, y1);
+    reticleCanvas.lineTo(x2, y2);
+    reticleCanvas.stroke();
+  }
+  reticleCanvas.fillStyle = "#ffad74";
+  reticleCanvas.beginPath();
+  reticleCanvas.arc(128, 128, 3.5, 0, Math.PI * 2);
+  reticleCanvas.fill();
+  reticleTexture.hasAlpha = true;
+  reticleTexture.update();
+  const reticleMaterial = new B.StandardMaterial("reflex-reticle-glass", s);
+  reticleMaterial.diffuseTexture = reticleTexture;
+  reticleMaterial.opacityTexture = reticleTexture;
+  reticleMaterial.emissiveColor = new C(0.48, 0.12, 0.035);
+  reticleMaterial.disableLighting = true;
+  reticleMaterial.backFaceCulling = false;
+  reticleMaterial.useAlphaFromDiffuseTexture = true;
+  reticleMaterial.disableDepthWrite = true;
   function change(i) {
     root.getChildMeshes().forEach((m) => m.dispose());
     let large = [3, 4, 5, 10, 11].includes(i),
@@ -150,6 +182,17 @@ export function equipment(s, cam) {
       // Distinct optic and lens give a stronger first-person silhouette.
       part(0, 0.153, 0.29, 0.087, 0.074, 0.098, coal);
       part(0, 0.158, 0.344, 0.064, 0.051, 0.009, lens);
+      // Optic bezel, recessed front glass, and crisp illuminated reticle.
+      for (const side of [-1, 1]) {
+        part(side * 0.046, 0.158, 0.354, 0.009, 0.068, 0.018, alloy);
+        part(0, 0.158 + side * 0.036, 0.354, 0.102, 0.009, 0.018, alloy);
+      }
+      const optic = B.MeshBuilder.CreatePlane("optic-illuminated-reticle", { size: 0.064 }, s);
+      optic.parent = root;
+      optic.position.set(0, 0.158, 0.362);
+      optic.material = reticleMaterial;
+      optic.renderingGroupId = 2;
+      optic.isPickable = false;
       part(0, 0.113, 0.29, 0.042, 0.029, 0.12, alloy);
       // Barrel shroud, ventilation cuts, and a recognizable muzzle brake.
       const muzzleZ = len + 0.24;
