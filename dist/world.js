@@ -437,13 +437,28 @@ export function harbor(s, R, nav, cam, cpu) {
       }
     }
   }
+  const barriers = [...fragile];
+  function reset() {
+    for (const { body, mesh } of debris.splice(0)) {
+      world.removeRigidBody(body);
+      mesh.dispose();
+    }
+    for (const a of barriers) {
+      if (fragile.includes(a)) continue;
+      const { w, h, d } = a.metadata;
+      a.setEnabled(true);
+      block(a, w, h, d);
+      fragile.push(a);
+    }
+    for (const box of supplies) box.setEnabled(true);
+  }
   function smash(a) {
     if (!fragile.includes(a)) return;
     let p = a.position;
     world.removeCollider(a.metadata.col, true);
     solid.splice(solid.indexOf(a), 1);
     fragile.splice(fragile.indexOf(a), 1);
-    a.dispose();
+    a.setEnabled(false);
     for (let i = 0; i < 10; i++) {
       let body = world.createRigidBody(
         R.RigidBodyDesc.dynamic()
@@ -457,6 +472,7 @@ export function harbor(s, R, nav, cam, cpu) {
       );
       world.createCollider(R.ColliderDesc.cuboid(0.13, 0.24, 0.23), body);
       let mesh = box(0, 0, 0, 0.26, 0.48, 0.46, concrete);
+      parts.pop(); // Temporary debris is tracked separately.
       mesh.rotationQuaternion = B.Quaternion.Identity();
       debris.push({ body, mesh, life: 4 });
     }
@@ -473,6 +489,7 @@ export function harbor(s, R, nav, cam, cpu) {
     world,
     update,
     smash,
+    reset,
     glow,
   };
 }

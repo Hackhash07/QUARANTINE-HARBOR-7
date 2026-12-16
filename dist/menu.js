@@ -1,10 +1,15 @@
 const $ = (id) => document.getElementById(id);
 for (let name of ["sense", "quality", "volume", "stats"]) {
-  const el = $(name),
+  const el = $(name);
+  let v;
+  try {
     v = localStorage.getItem(name);
+  } catch {}
   if (v != null) name == "stats" ? (el.checked = v == "true") : (el.value = v);
   el.onchange = () => {
-    localStorage.setItem(name, name == "stats" ? el.checked : el.value);
+    try {
+      localStorage.setItem(name, name == "stats" ? el.checked : el.value);
+    } catch {}
     window.configure?.();
   };
 }

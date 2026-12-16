@@ -8,13 +8,13 @@ import { kit, equipment, audio } from "./kit.js";
 const B = BABYLON,
   V = B.Vector3,
   C = B.Color3,
-  view = $("view"),
   { sin, cos, max, min, random, abs } = Math,
   clamp = (x, a, b) => min(b, max(a, x));
 const names = ["infected", "brineback", "lantern", "undertow", "breakwater"],
   height = [1.84, 5.85, 7.81, 6.3, 7.32],
   weak = [1.65, 4.05, 5.1, 5.06, 5.35];
-let engine,
+let view = $("view"),
+  engine,
   s,
   cam,
   port,
@@ -120,17 +120,25 @@ window.configure = () => {
       ? " • Software graphics. Enable hardware acceleration and reload for full 3D."
       : "");
 };
+let runtime;
+function freshCanvas() {
+  const next = view.cloneNode(false);
+  view.replaceWith(next);
+  view = next;
+  bindCanvas();
+}
 async function init() {
   try {
-    if (await B.WebGPUEngine.IsSupportedAsync) {
+    if (!cpu && (await B.WebGPUEngine.IsSupportedAsync)) {
       let e = new B.WebGPUEngine(view, { antialias: true });
       await e.initAsync();
       engine = e;
     }
   } catch (e) {
     console.warn(e);
+    freshCanvas();
   }
-  if (!engine)
+  if (!cpu && !engine)
     try {
       let probe = document.createElement("canvas").getContext("webgl2"),
         debug = probe?.getExtension("WEBGL_debug_renderer_info");
@@ -148,12 +156,15 @@ async function init() {
       });
     } catch {
       cpu = true;
-      engine = new B.NullEngine({
-        renderWidth: innerWidth,
-        renderHeight: innerHeight,
-        textureSize: 512,
-      });
+      freshCanvas();
     }
+  if (cpu) {
+    engine = new B.NullEngine({
+      renderWidth: innerWidth,
+      renderHeight: innerHeight,
+      textureSize: 512,
+    });
+  }
   s = new B.Scene(engine);
   s.clearColor = new B.Color4(0.18, 0.27, 0.34, 1);
   s.fogMode = B.Scene.FOGMODE_EXP2;
@@ -163,14 +174,13 @@ async function init() {
   cam.minZ = 0.028;
   cam.maxZ = 300;
   cam.fov = 1.14;
-  let tasks = cpu
+  const [, rc] = await (runtime ??= Promise.all([R.init(), Recast.call({})]));
+  const tasks = cpu
     ? []
-    : names.map((n, i) =>
-        B.SceneLoader.LoadAssetContainerAsync("./", n + ".glb", s).then((m) => {
-          models[i] = m;
-        }),
+    : names.map((n) =>
+        B.SceneLoader.LoadAssetContainerAsync("./", n + ".glb", s),
       );
-  const [, rc] = await Promise.all([R.init(), Recast.call({})]);
+  models = await Promise.all(tasks);
   nav = new B.RecastJSPlugin(rc);
   hemi = new B.HemisphericLight("overcast", new V(0.2, 1, -0.2), s);
   hemi.diffuse = new C(0.54, 0.71, 0.94);
@@ -241,17 +251,8 @@ async function init() {
   if (cpu) draw = software(view, port, cam, gear, names);
   configure();
   window.onresize = () => (cpu ? configure() : engine.resize());
-  await tasks[0];
-  for (let [x, z] of [
-    [0, -12],
-    [-2, -9],
-    [2, -4],
-    [-4, 0],
-    [0.8, 6],
-    [-2, 12],
-  ])
-    spawn(0, x, z, 0);
-  await Promise.all(tasks);
+  spawnInitial();
+
   if (!cpu) {
     await s.whenReadyAsync();
     s.render();
@@ -264,7 +265,11 @@ async function init() {
   loading = false;
   configure();
   $("status").textContent = "SYSTEM ONLINE";
-  if (window.queued) play();
+  $("label").textContent = "Start survival";
+  if (window.queued) {
+    window.queued = false;
+    play();
+  }
   engine.runRenderLoop(() => {
     if (!playing) return;
     try {
@@ -286,6 +291,17 @@ async function init() {
       console.error(error);
     }
   });
+}
+function spawnInitial() {
+  for (let [x, z] of [
+    [0, -12],
+    [-2, -9],
+    [2, -4],
+    [-4, 0],
+    [0.8, 6],
+    [-2, 12],
+  ])
+    spawn(0, x, z, 0);
 }
 function spawn(b, x, z, type) {
   let m = cpu
@@ -726,6 +742,37 @@ function tick(dt) {
     sound(740, 0.32, 0.08, false);
     box = null;
   }
+  updateHud(box);
+  let seconds = (elapsed + performance.now() - startTime) / 1000;
+  benchmark = frames / seconds;
+  if (cpu && $("quality").selectedIndex === 0 && seconds > adapt + 3) {
+    adapt = seconds;
+    if (benchmark < 22 && view.width > 640) {
+      view.width = Math.round(view.width * 0.82);
+      view.height = Math.round(view.height * 0.82);
+    }
+  }
+  if (!cpu && $("quality").selectedIndex === 0 && seconds > adapt + 3) {
+    let fps = engine.getFps();
+    adapt = seconds;
+    scale = clamp(scale + (fps < 37 ? 0.25 : fps > 58 ? -0.1 : 0), 1, 3);
+    engine.setHardwareScalingLevel(scale);
+  }
+  $("perf").textContent =
+    $("stats").checked || keys.Tab
+      ? metrics() +
+        "\n" +
+        monsters.length +
+        " HOSTILES   " +
+        defeated +
+        "/4 BOSSES"
+      : "";
+  if (hp <= 0 || defeated === 4) {
+    done = true;
+    pause();
+  }
+}
+function updateHud(box) {
   $("notice").textContent = box
     ? "[ E ]   RESUPPLY"
     : until > t
@@ -771,34 +818,6 @@ function tick(dt) {
   $("energy").value = stamina;
   $("gun").textContent = kit[weapon][0];
   $("count").textContent = ammo[weapon] + " / " + reserve[weapon];
-  let seconds = (elapsed + performance.now() - startTime) / 1000;
-  benchmark = frames / seconds;
-  if (cpu && $("quality").selectedIndex === 0 && seconds > adapt + 3) {
-    adapt = seconds;
-    if (benchmark < 22 && view.width > 640) {
-      view.width = Math.round(view.width * 0.82);
-      view.height = Math.round(view.height * 0.82);
-    }
-  }
-  if (!cpu && $("quality").selectedIndex === 0 && seconds > adapt + 3) {
-    let fps = engine.getFps();
-    adapt = seconds;
-    scale = clamp(scale + (fps < 37 ? 0.25 : fps > 58 ? -0.1 : 0), 1, 3);
-    engine.setHardwareScalingLevel(scale);
-  }
-  $("perf").textContent =
-    $("stats").checked || keys.Tab
-      ? metrics() +
-        "\n" +
-        monsters.length +
-        " HOSTILES   " +
-        defeated +
-        "/4 BOSSES"
-      : "";
-  if (hp <= 0 || defeated === 4) {
-    done = true;
-    pause();
-  }
 }
 function metrics() {
   return (
@@ -827,8 +846,9 @@ function pause() {
   playing = false;
   fire = aim = false;
   keys = {};
+  captured = false;
   document.exitPointerLock?.();
-  snd.ac.suspend();
+  snd?.ac.suspend();
   $("menu").hidden = false;
   $("menu").classList.add("overlay");
   $("brand").hidden = true;
@@ -853,17 +873,71 @@ function pause() {
     "% DIRECT HITS\n" +
     metrics();
 }
-window.play = () => {
-  if (done) {
-    sessionStorage.setItem("retry", "1");
-    location.reload();
-    return;
+function resetRound() {
+  for (const a of [...monsters, ...dead]) {
+    shadow.removeShadowCaster(a.root, true);
+    a.m.dispose();
+    a.root.dispose();
   }
-  if (!snd) snd = audio();
-  snd.ac.resume();
+  monsters.length = dead.length = 0;
+  for (const h of hazards.splice(0)) h.zone.dispose(false, true);
+  port.reset();
+  player.setTranslation({ x: 0, y: 0.84, z: -26 });
+  port.world.step();
+  cam.position.set(0, 1.68, -26);
+  cam.rotation.setAll(0);
+  cam.fov = 1.14;
+  view.style.filter = "";
+  flash.intensity = 0;
+  hemi.intensity = 0.52;
+  light.setEnabled(true);
+  done = night = aim = fire = false;
+  keys = {};
+  hp = stamina = 100;
+  armor = 80;
+  t =
+    kills =
+    points =
+    shots =
+    hits =
+    boss =
+    defeated =
+    cd =
+    reload =
+    recoil =
+    vy =
+    step =
+    until =
+      0;
+  elapsed = frames = adapt = benchmark = 0;
+  nextSpawn = 4;
+  shield = -30;
+  grenade = -12;
+  lastHit = -10;
+  weapon = 0;
+  ammo = kit.map((k) => k[1]);
+  reserve = kit.map((k, i) => k[1] * (i === 11 ? 1 : 4));
+  gear.change(0);
+  spawnInitial();
+  $("perf").textContent = "";
+  $("reticle").style.color = "";
+}
+window.play = () => {
+  if (playing) return;
+  if (done) resetRound();
+  try {
+    if (!snd) snd = audio();
+    snd.ac.resume().catch(console.warn);
+  } catch (e) {
+    console.warn(e);
+  }
   configure();
   if (!ready) {
     window.queued = true;
+    if (!loading) {
+      loading = true;
+      boot();
+    }
     $("label").textContent = "Loading…";
     return;
   }
@@ -873,10 +947,15 @@ window.play = () => {
   $("hud").hidden = false;
   view.focus();
   view.requestPointerLock?.()?.catch(() => say("CLICK TO CAPTURE MOUSE"));
-  if (!t) say("ELIMINATE ALL FOUR MUTATIONS", 3);
+  if (!t) {
+    say("ELIMINATE ALL FOUR MUTATIONS", 3);
+    updateHud(null);
+  }
 };
+let captured = false;
 document.onpointerlockchange = () => {
-  if (!document.pointerLockElement) pause();
+  if (!document.pointerLockElement && captured) pause();
+  captured = document.pointerLockElement === view;
 };
 window.onblur = pause;
 window.onkeydown = (e) => {
@@ -905,20 +984,23 @@ window.onkeydown = (e) => {
   }
 };
 window.onkeyup = (e) => (keys[e.code] = false);
-view.oncontextmenu = (e) => e.preventDefault();
-view.onwheel = (e) => {
-  if (playing) switchTo(weapon + Math.sign(e.deltaY));
-};
-view.onmousedown = (e) => {
-  if (!playing) return;
-  if (!document.pointerLockElement)
-    view.requestPointerLock?.()?.catch(() => {});
-  if (e.button === 0) {
-    fire = true;
-    shoot(weapon);
-  }
-  if (e.button === 2) aim = true;
-};
+function bindCanvas() {
+  view.oncontextmenu = (e) => e.preventDefault();
+  view.onwheel = (e) => {
+    if (playing) switchTo(weapon + Math.sign(e.deltaY));
+  };
+  view.onmousedown = (e) => {
+    if (!playing) return;
+    if (!document.pointerLockElement)
+      view.requestPointerLock?.()?.catch(() => {});
+    if (e.button === 0) {
+      fire = true;
+      shoot(weapon);
+    }
+    if (e.button === 2) aim = true;
+  };
+}
+bindCanvas();
 window.onmouseup = (e) => {
   if (e.button === 0) fire = false;
   if (e.button === 2) aim = false;
@@ -929,17 +1011,32 @@ document.onmousemove = (e) => {
   cam.rotation.y += e.movementX * d;
   cam.rotation.x = clamp(cam.rotation.x + e.movementY * d, -1.43, 1.43);
 };
-if (sessionStorage.getItem("retry")) {
-  sessionStorage.removeItem("retry");
-  window.queued = true;
-  $("label").textContent = "Loading…";
+async function boot() {
+  loading = true;
+  try {
+    await init();
+  } catch (error) {
+    console.error(error);
+    const failedSoftware = cpu;
+    ready = false;
+    loading = false;
+    engine?.stopRenderLoop();
+    port?.world.free();
+    nav?.dispose();
+    engine?.dispose();
+    port = engine = nav = rain = undefined;
+    monsters = [];
+    models = [];
+    freshCanvas();
+    cpu = true;
+    if (!failedSoftware) {
+      $("status").textContent = "STARTING SOFTWARE GRAPHICS";
+      return boot();
+    }
+    runtime = undefined;
+    $("status").textContent =
+      "Startup failed: " + String(error.message || error).slice(0, 80);
+    $("label").textContent = "Retry";
+  }
 }
-init().catch((e) => {
-  console.error(e);
-  $("status").textContent =
-    (e.message || String(e)).slice(0, 98) +
-    " " +
-    e.stack?.split("\n")[1]?.slice(-70);
-  $("label").textContent = "Retry";
-  window.play = () => location.reload();
-});
+boot();
