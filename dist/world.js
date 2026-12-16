@@ -199,6 +199,64 @@ export function harbor(s, R, nav, cam, cpu) {
     if (merged) { merged.name = "merged-asphalt-wear"; merged.isPickable = false; }
   }
   for (let z = -40; z <= 40; z += 20) for (let x of [-5.2, 5.2]) lamp(x, z);
+  // VISUAL MILESTONE E: floodlit quarantine checkpoint, cinematic light pools
+  // and warning beacons. Purely visual; no new collision or navmesh blockers.
+  const checkpointDark = mat("#18252b");
+  const checkpointTrim = mat("#f5a02d", null, 1, null, 0.5);
+  const checkpointGlow = mat("#ff4d2d", null, 1, null, 2.5);
+  const beamMat = new B.StandardMaterial("checkpoint-light-cones", s);
+  beamMat.diffuseColor = new C(0.42, 0.78, 1);
+  beamMat.emissiveColor = new C(0.13, 0.35, 0.6);
+  beamMat.alpha = 0.075;
+  beamMat.backFaceCulling = false;
+  beamMat.disableLighting = true;
+  beamMat.disableDepthWrite = true;
+  const checkpointBeacons = [];
+  function beacon(x, y, z) {
+    const cap = M.CreateCylinder("quarantine-warning-beacon", { diameter: 0.42, height: 0.36, tessellation: 12 }, s);
+    cap.position.set(x, y, z);
+    cap.material = checkpointGlow;
+    cap.isPickable = false;
+    checkpointBeacons.push(cap);
+  }
+  // The player spawns at z=-26, facing into this checkpoint.
+  for (const x of [-7.1, 7.1]) {
+    box(x, 3.4, -13, 0.75, 6.8, 0.85, checkpointDark);
+    box(x, 3.45, -13.47, 0.84, 5.9, 0.09, checkpointTrim);
+    box(x, 6.6, -13, 1.5, 0.2, 1.2, checkpointTrim);
+    beacon(x, 7.02, -13);
+    const cone = M.CreateCylinder("checkpoint-floodlight-volume", {
+      height: 8.5, diameterTop: 0.3, diameterBottom: 7.2, tessellation: 20
+    }, s);
+    cone.position.set(x, 3.5, -13);
+    cone.material = beamMat;
+    cone.isPickable = false;
+  }
+  box(0, 6.8, -13, 14.6, 0.78, 0.9, checkpointDark);
+  box(0, 6.82, -13.53, 12.8, 0.12, 0.12, checkpointTrim);
+  sign(0, 6.85, -13.61, "QUARANTINE  //  HARBOR 07", 11, 0.92, "#ffb34e");
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 1.12;
+    const stripe = box(x, 0.021, -10.4, 0.38, 0.015, 2.3, i % 2 ? yellow : black);
+    stripe.isPickable = false;
+  }
+  // Two distant industrial signal towers provide recognizable silhouettes.
+  for (const x of [-36, 36]) {
+    box(x, 11, -40, 0.45, 22, 0.45, iron);
+    for (let h = 5; h <= 20; h += 5) {
+      box(x, h, -40, 3.4, 0.18, 0.24, iron);
+      box(x, h, -40, 0.24, 0.18, 3.4, iron);
+    }
+    beacon(x, 22.3, -40);
+  }
+  if (!cpu) {
+    let warningTime = 0;
+    s.onBeforeRenderObservable.add(() => {
+      warningTime += s.getEngine().getDeltaTime() * 0.001;
+      const pulse = 0.58 + 0.42 * Math.sin(warningTime * 4.8);
+      checkpointGlow.emissiveColor.set(2.2 * pulse, 0.15 * pulse, 0.06 * pulse);
+    });
+  }
   function container(x, z, level, c) {
     let y = 1.44 + level * 2.91,
       m = steel[c % 4];
