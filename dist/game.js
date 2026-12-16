@@ -1,3 +1,5 @@
+import {software} from './software.js'
+let cpu=false,draw
 import R from './rapier.mjs'
 import Recast from './recast.es6.js'
 import {harbor} from './world.js'
@@ -13,46 +15,55 @@ window.configure=()=>{
  if(snd)snd.master.gain.value=$('sound').classList.contains('muted')?0:$('volume').value/100
  if(!engine||!rain)return
  q=$('quality').selectedIndex||(/swiftshader|llvmpipe/i.test(engine.getGlInfo?.()?.renderer||'')?1:engine.isWebGPU?4:3)
- scale=[0,1.65,1.35,1,.9,.78][q];engine.setHardwareScalingLevel(scale)
- rain.emitRate=300*q;glow.isEnabled=q>=2;s.shadowsEnabled=q>=3
- $('info').textContent=(engine.isWebGPU?'WebGPU':'WebGL '+engine.webGLVersion)+'  /  '+$('quality').options[q].text+'  /  '+Math.round(load||0)+' ms startup'
+ scale=[0,1.65,1.35,1,.9,.78][q];if(cpu){let res=[0,.62,.75,.85,1,1][q];view.width=Math.round(innerWidth*res);view.height=Math.round(innerHeight*res);port.solid.forEach(a=>a.computeWorldMatrix(true))}else engine.setHardwareScalingLevel(scale)
+ rain.emitRate=700+350*q;glow.isEnabled=q>=2;s.shadowsEnabled=q>=3
+ $('info').textContent=(cpu?'CPU':engine.isWebGPU?'WebGPU':'WebGL '+engine.webGLVersion)+'  /  '+$('quality').options[q].text+'  /  '+Math.round(load||0)+' ms startup'+(cpu?' • Software graphics. Enable hardware acceleration and reload for full 3D.':'')
 }
 async function init(){
  try{
  if(await B.WebGPUEngine.IsSupportedAsync){let e=new B.WebGPUEngine(view,{antialias:true});await e.initAsync();engine=e}
  }catch(e){console.warn(e)}
- if(!engine)engine=new B.Engine(view,true,{preserveDrawingBuffer:true,stencil:true})
+ if(!engine)try{
+ let probe=document.createElement('canvas').getContext('webgl2'),debug=probe?.getExtension('WEBGL_debug_renderer_info')
+ const slow=debug&&/swiftshader|llvmpipe/i.test(probe.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+ probe?.getExtension('WEBGL_lose_context')?.loseContext()
+ if(slow&&$('quality').selectedIndex===0)throw Error('Software device')
+ engine=new B.Engine(view,true,{preserveDrawingBuffer:true,stencil:true})
+ }catch{
+ cpu=true;engine=new B.NullEngine({renderWidth:innerWidth,renderHeight:innerHeight,textureSize:512})
+ }
  s=new B.Scene(engine);s.clearColor=new B.Color4(.18,.27,.34,1);s.fogMode=B.Scene.FOGMODE_EXP2;s.fogColor=new C(.18,.28,.36);s.fogDensity=.029
  cam=new B.FreeCamera('eyes',new V(0,1.68,-26),s);cam.minZ=.028;cam.maxZ=300;cam.fov=1.14
- let tasks=names.map((n,i)=>B.SceneLoader.LoadAssetContainerAsync('./',n+'.glb',s).then(m=>{models[i]=m}))
- const [,rc]=await Promise.all([R.init(),Recast()])
+ let tasks=cpu?[]:names.map((n,i)=>B.SceneLoader.LoadAssetContainerAsync('./',n+'.glb',s).then(m=>{models[i]=m}))
+ const [,rc]=await Promise.all([R.init(),Recast.call({})])
  nav=new B.RecastJSPlugin(rc)
- hemi=new B.HemisphericLight('overcast',new V(.2,1,-.2),s);hemi.diffuse=new C(.54,.71,.94);hemi.intensity=.86;hemi.groundColor=new C(.21,.25,.33)
- sky=new B.DirectionalLight('moon',new V(-.42,-.8,.48),s);sky.diffuse=new C(.62,.81,1);sky.intensity=1.15;sky.position=new V(17,38,-22)
- shadow=new B.ShadowGenerator(1024,sky);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=2
- light=new B.SpotLight('torch',cam.position,cam.getForwardRay().direction,.95,5,s);light.range=32;light.intensity=2.8
+ hemi=new B.HemisphericLight('overcast',new V(.2,1,-.2),s);hemi.diffuse=new C(.54,.71,.94);hemi.intensity=.52;hemi.groundColor=new C(.21,.25,.33)
+ sky=new B.DirectionalLight('moon',new V(-.42,-.8,.48),s);sky.diffuse=new C(.62,.81,1);sky.intensity=.46;sky.position=new V(17,38,-22)
+ shadow=cpu?{addShadowCaster(){},removeShadowCaster(){}}:new B.ShadowGenerator(1024,sky);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=2
+ light=new B.SpotLight('torch',cam.position,cam.getForwardRay().direction,.95,5,s);light.range=32;light.intensity=1.52
  flash=new B.PointLight('spark',cam.position,s);flash.diffuse=new C(1,.42,.12);flash.range=8;flash.intensity=0
- const env=new B.HDRCubeTexture('clouds.hdr',s,128);s.environmentTexture=env;s.environmentIntensity=.42
- port=harbor(s,R,nav,cam)
+ const env=cpu?null:new B.HDRCubeTexture('clouds.hdr',s,128);s.environmentTexture=env;s.environmentIntensity=.42
+ port=harbor(s,R,nav,cam,cpu)
  for(let m of s.materials)if(m instanceof B.StandardMaterial)m.maxSimultaneousLights=7
- let reflection=env.clone();reflection.coordinatesMode=B.Texture.PLANAR_MODE;reflection.level=.14;port.road.reflectionTexture=reflection
+ if(!cpu){let reflection=env.clone();reflection.coordinatesMode=B.Texture.PLANAR_MODE;reflection.level=.052;port.road.reflectionTexture=reflection}
  for(let a of port.solid)shadow.addShadowCaster(a)
  player=port.world.createCollider(R.ColliderDesc.capsule(.49,.32).setTranslation(0,.84,-26))
  controller=port.world.createCharacterController(.025);controller.enableAutostep(.46,.22,true);controller.enableSnapToGround(.25)
- glow=new B.GlowLayer('bloom',s,{mainTextureRatio:.35});glow.intensity=.56
+ glow=cpu?{}:new B.GlowLayer('bloom',s,{mainTextureRatio:.35});glow.intensity=.56
  gear=equipment(s,cam);gear.change(0)
- rain=new B.ParticleSystem('storm',3000,s);rain.particleTexture=port.glow;rain.emitter=cam.position;rain.minEmitBox=new V(-14,11,-14);rain.maxEmitBox=new V(14,12,14);rain.direction1=new V(-2,-19,1);rain.direction2=new V(-2,-24,1);rain.minLifeTime=.68;rain.maxLifeTime=.84;rain.minScaleX=.019;rain.maxScaleX=.044;rain.minScaleY=.45;rain.maxScaleY=1.18;rain.color1=rain.color2=new B.Color4(.57,.76,1,.45);rain.updateSpeed=.017;rain.start()
- configure();window.onresize=()=>engine.resize()
+ rain=new B.ParticleSystem('storm',3000,s);rain.particleTexture=port.glow;rain.emitter=cam.position;rain.minEmitBox=new V(-14,11,-14);rain.maxEmitBox=new V(14,12,14);rain.direction1=new V(-2,-19,1);rain.direction2=new V(-2,-24,1);rain.minLifeTime=.68;rain.maxLifeTime=.84;rain.minScaleX=.043;rain.maxScaleX=.07;rain.minScaleY=.45;rain.maxScaleY=1.18;rain.color1=rain.color2=new B.Color4(.57,.76,1,.45);rain.updateSpeed=.017;if(!cpu)rain.start()
+ if(cpu)draw=software(view,port,cam,gear,names)
+ configure();window.onresize=()=>cpu?configure():engine.resize()
  await tasks[0];for(let [x,z] of [[0,-12],[-2,-9],[2,-4],[-4,0],[.8,6],[-2,12]])spawn(0,x,z,0)
- await Promise.all(tasks);await s.whenReadyAsync();s.render();load=performance.now();ready=true;loading=false;configure();$('status').textContent='SYSTEM ONLINE'
+ await Promise.all(tasks);if(!cpu){await s.whenReadyAsync();s.render()}else {cam.getViewMatrix(true);draw(0,monsters,0,q,false)};load=performance.now();ready=true;loading=false;configure();$('status').textContent='SYSTEM ONLINE'
  if(window.queued)play()
  engine.runRenderLoop(()=>{if(!playing)return
-  try{let dt=Math.min(.1,engine.getDeltaTime()/1000);tick(dt);s.render();frames++}
+  try{let dt=Math.min(.1,(performance.now()-(window.lastFrame||performance.now()-16))/1000);window.lastFrame=performance.now();tick(dt);if(cpu){cam.getViewMatrix(true);draw(t,monsters,flash.intensity,q,night)}else s.render();frames++}
   catch(error){pause();$('status').textContent=error.message;console.error(error)}
  })
 }
 function spawn(b,x,z,type){
- let m=models[b].instantiateModelsToScene(n=>n,false,{doNotInstantiate:true}),root=new B.TransformNode('actor',s)
+ let m=cpu?{rootNodes:[],animationGroups:[],dispose(){}}:models[b].instantiateModelsToScene(n=>n,false,{doNotInstantiate:true}),root=new B.TransformNode('actor',s)
  for(let a of m.rootNodes)a.parent=root
  let p=nav.getClosestPoint(new V(x,0,z));root.position.set(p.x,0,p.z)
  let size=b?1:[1,.96,.59,1,1.45,1.08,1.07,1.18,.93,1.1][type]
@@ -70,14 +81,15 @@ function hurt(a,d){
  if(a.life>0)return
  points+=a.b?2500:100;kills++;if(a.b)defeated++
  monsters.splice(monsters.indexOf(a),1);a.m.animationGroups.forEach(g=>g.stop());a.end=t;dead.push(a)
- if(!a.b&&a.type===7)hazards.push({p:a.p.clone(),end:t+6})
+ if(!a.b&&a.type===7){let zone=B.MeshBuilder.CreateDisc('spore',{radius:4},s);zone.rotation.x=Math.PI/2;zone.position.copyFrom(a.p);zone.position.y=.045
+ let mat=new B.StandardMaterial('spore',s);mat.emissiveColor=new C(.27,.85,.025);mat.alpha=.35;mat.backFaceCulling=false;zone.material=mat;hazards.push({p:a.p.clone(),end:t+6,zone})}
 }
 const hazards=[]
 function blast(p,r,d){
  sound(310,.98,1.8);flash.position=p.clone();flash.intensity=10
  for(let a of [...monsters])if(V.Distance(a.p,p)<r+a.h*.55)hurt(a,d)
  for(let a of [...port.fragile])if(V.Distance(a.position,p)<r)port.smash(a)
- let f=new B.ParticleSystem('burst',90,s);f.particleTexture=port.glow;f.emitter=p.clone();f.direction1=new V(-9,-5,-9);f.direction2=new V(9,9,9);f.manualEmitCount=90;f.minLifeTime=.12;f.maxLifeTime=.5;f.minSize=.25;f.maxSize=2;f.color1=f.color2=new B.Color4(1,.31,.04,1);f.colorDead=new B.Color4(1,.15,0,0);f.targetStopDuration=.55;f.disposeOnStop=true;f.start()
+ if(cpu)return;let f=new B.ParticleSystem('burst',90,s);f.particleTexture=port.glow;f.emitter=p.clone();f.direction1=new V(-9,-5,-9);f.direction2=new V(9,9,9);f.manualEmitCount=90;f.minLifeTime=.12;f.maxLifeTime=.5;f.minSize=.25;f.maxSize=2;f.color1=f.color2=new B.Color4(1,.31,.04,1);f.colorDead=new B.Color4(1,.15,0,0);f.targetStopDuration=.55;f.disposeOnStop=true;f.start()
 }
 function switchTo(i){weapon=(i+12)%12;gear.change(weapon);reload=0;cd=.22;recoil=.09}
 function refill(){if(!reload&&reserve[weapon]&&ammo[weapon]<kit[weapon][1]){reload=kit[weapon][4];sound(2200,.35,.36)}}
@@ -119,17 +131,20 @@ function damage(d){
 }
 function enemies(dt,pos){
  let goal=nav.getClosestPoint(pos)
- if(boss<4&&t>18+boss*20){let v=nav.getClosestPoint(pos.add(cam.getForwardRay().direction.scale(19)));spawn(++boss,v.x,v.z,0)}
+ if(boss<4&&t>18+boss*20){let point=pos.add(cam.getForwardRay().direction.scale(19));let v=nav.getClosestPoint(new V(clamp(point.x,-39,39),0,clamp(point.z,-47,47)));if(V.Distance(v,pos)<9)v=nav.getClosestPoint(pos.scale(.45));if(V.Distance(v,pos)<8)v=nav.getClosestPoint(new V(0,0,pos.z+15));spawn(++boss,v.x,v.z,0)}
  if(t>nextSpawn){
  nextSpawn=t+max(.46,2.2-t*.018)
  if(monsters.length<[0,22,32,46,64,90][q]){
- let angle=random()*6.28,p=nav.getClosestPoint(pos.add(new V(24*sin(angle),0,24*cos(angle))))
+ let angle=random()*6.28,p=nav.getClosestPoint(new V(clamp(pos.x+24*sin(angle),-40,40),0,clamp(pos.z+24*cos(angle),-48,48)))
  if(V.Distance(pos,p)>10)spawn(0,p.x,p.z,Math.floor(random()*min(10,2+Math.floor(t/6))))
  }
  }
  for(let a of monsters){
  let {p,b,type,root,m}=a,v=pos.subtract(p);v.y=0;let d=v.length(),phase=a.life<a.total*.5
- if(d<19||t>12)a.awake=true
+ if(!a.awake&&(d<19||t>12)){
+  let sight=new B.Ray(p.add(new V(0,1,0)),v.clone().normalize(),d)
+  if(t>12||!port.solid.some(ob=>sight.intersectsBox(ob.getBoundingInfo().boundingBox)))a.awake=true
+ }
  if(!a.awake||(!b&&type===3&&d>12&&t-a.born<7))continue
  if(b&&t-a.born<2){p.y=-a.h*(1-(t-a.born)/2);continue}
  p.y=0
@@ -143,6 +158,11 @@ function enemies(dt,pos){
  let go=(a.route[0]||pos).subtract(p);go.y=0;go.normalize()
  let speed=(b?[0,1.6,3.25,2.3,1.9][b]:[1.1,4.4,2,3.7,1.5,2.8,1.7,1.6,2.55,aim?4:2][type])*(phase?1.32:1)*(1+min(.35,t*.003))
  if(b===3){speed*=1+.7*sin(t*2);p.y=-1.4*max(0,sin(t*2))}
+ if(b)for(let other of monsters){
+  if(other===a||!other.b)continue
+  let sep=p.subtract(other.p);sep.y=0;let len=sep.length()
+  if(len<5){if(len<.1)sep.set(b>other.b?1:-1,0,0);p.addInPlace(sep.normalize().scale((5-len)*dt*.9))}
+ }
  let reach=b?4.6:1.45
  if(d>reach*.76&&!a.wind){
  for(let other of monsters)if(a!==other&&V.DistanceSquared(p,other.p)<1.1)go.addInPlace(p.subtract(other.p).scale(.85))
@@ -154,18 +174,18 @@ function enemies(dt,pos){
  if(type===6&&t-a.last>9){sound(530,1,.1,false);monsters.forEach(e=>e.awake=true);a.last=t-2}
  if(d<reach&&t-a.last>(b?2.7:1.22)&&!a.wind){
  a.last=t
- if(b){a.wind=t+.94;m.animationGroups[0].stop();m.animationGroups[phase?2:1]?.start(false);say(names[b].toUpperCase()+'   /   EVADE',.9)}
+ if(b){a.wind=t+.94;m.animationGroups[0]?.stop();m.animationGroups[phase?2:1]?.start(false);say(names[b].toUpperCase()+'   /   EVADE',.9)}
  else damage(type===4?21:10)
  sound(b?68:135+a.seed*11,.55,b?.32:.08,false,(cos(cam.rotation.y)*-v.x+sin(cam.rotation.y)*v.z)/max(1,d))
  }
  if(a.wind&&t>a.wind){if(d<reach+(phase?2:1))damage(b===4?41:28);a.wind=0;sound(140,.8,.8)}
- if(b&&t-a.last>2&&!m.animationGroups[0].isPlaying)m.animationGroups[0].start(true)
+ if(!cpu&&b&&t-a.last>2&&!m.animationGroups[0].isPlaying)m.animationGroups[0].start(true)
  }
  for(let a of [...dead]){
  let age=t-a.end;a.root.rotation.x=min(1.53,age*3);a.p.y=-max(0,age-1)*a.h
  if(age>2){shadow.removeShadowCaster(a.root,true);a.m.dispose();a.root.dispose();dead.splice(dead.indexOf(a),1)}
  }
- for(let h of [...hazards])if(h.end<t)hazards.splice(hazards.indexOf(h),1);else if(V.Distance(h.p,pos)<4){say('SPORE CLOUD',.3);damage(5)}
+ for(let h of [...hazards])if(h.end<t){h.zone.dispose(false,true);hazards.splice(hazards.indexOf(h),1)}else if(V.Distance(h.p,pos)<4){say('SPORE CLOUD',.3);damage(5)}
 }
 function tick(dt){
  t+=dt;let y=cam.rotation.y,f=+!!keys.KeyW-!!keys.KeyS,r=+!!keys.KeyD-!!keys.KeyA,walk=f||r,run=walk&&keys.ShiftLeft&&stamina>1,crouch=keys.KeyC
@@ -184,12 +204,12 @@ function tick(dt){
  if(reload>0&&(reload-=dt)<=0){let take=min(kit[weapon][1]-ammo[weapon],reserve[weapon]);ammo[weapon]+=take;reserve[weapon]-=take;reload=0}
  if(fire)shoot(weapon)
  let dip=sin(Math.PI*reload/kit[weapon][4])
- gear.root.position.set((aim?.055:.215)+(walk?.012*cos(t*9):0),(aim?-.17:-.213)+recoil-.11*dip+.005*sin(t*4),.28-recoil)
+ gear.root.position.set((aim?.055:.244)+(walk?.012*cos(t*9):0),(aim?-.17:-.247)+recoil-.11*dip+.005*sin(t*4),.28-recoil)
  gear.root.rotation.set(-.09-recoil*2+dip*.58,-.128,dip*-.76)
  light.position=cam.position;light.direction=cam.getForwardRay().direction
  port.update(dt,t);enemies(dt,pos)
  if(random()<dt*.12){hemi.intensity=4;sound(165,2.7,1.45)}
- hemi.intensity+=(.86-hemi.intensity)*min(1,dt*6);s.fogDensity=.024+min(.018,t*.00016)
+ hemi.intensity+=(.52-hemi.intensity)*min(1,dt*6);s.fogDensity=.024+min(.018,t*.00016)
  let box=port.supplies.find(a=>a.isEnabled()&&V.Distance(pos,a.position)<2.5)
  if(box&&keys.KeyE){box.setEnabled(false);hp=min(100,hp+42);armor=min(100,armor+38);reserve.forEach((v,i)=>reserve[i]+=kit[i][1]);say('RESUPPLIED');sound(740,.32,.08,false);box=null}
  $('notice').textContent=box?'[ E ]   RESUPPLY':until>t?msg:t-shield<4?'SHIELD ACTIVE':reload>0?'RELOADING':!ammo[weapon]?'EMPTY   /   SWITCH WEAPON':''
@@ -200,11 +220,11 @@ function tick(dt){
  $('energy').value=stamina;$('gun').textContent=kit[weapon][0];$('count').textContent=ammo[weapon]+' / '+reserve[weapon]
  let seconds=(elapsed+performance.now()-startTime)/1000
  benchmark=frames/seconds
- if($('quality').selectedIndex===0&&seconds>adapt+3){let fps=engine.getFps();adapt=seconds;scale=clamp(scale+(fps<37?.25:fps>58?-.1:0),1,3);engine.setHardwareScalingLevel(scale)}
+ if(!cpu&&$('quality').selectedIndex===0&&seconds>adapt+3){let fps=engine.getFps();adapt=seconds;scale=clamp(scale+(fps<37?.25:fps>58?-.1:0),1,3);engine.setHardwareScalingLevel(scale)}
  $('perf').textContent=$('stats').checked||keys.Tab?metrics()+'\n'+monsters.length+' HOSTILES   '+defeated+'/4 BOSSES':''
  if(hp<=0||defeated===4){done=true;pause()}
 }
-function metrics(){return (engine.isWebGPU?'WebGPU':'WebGL '+engine.webGLVersion)+'  '+engine.getRenderWidth()+'×'+engine.getRenderHeight()+'  '+benchmark.toFixed(1)+' avg FPS\n'+Math.round(load)+' ms load  '+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB JS heap':'')}
+function metrics(){return (cpu?'CPU':engine.isWebGPU?'WebGPU':'WebGL '+engine.webGLVersion)+'  '+view.width+'×'+view.height+'  '+benchmark.toFixed(1)+' avg FPS\n'+Math.round(load)+' ms load  '+(performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MiB JS heap':'')}
 function pause(){
  if(!playing)return
  elapsed+=performance.now()-startTime;playing=false;fire=aim=false;keys={};document.exitPointerLock?.();snd.ac.suspend()
@@ -220,7 +240,7 @@ window.play=()=>{
  if(!ready){window.queued=true;$('label').textContent='Loading…';return}
  playing=true;startTime=performance.now();$('menu').hidden=true;$('hud').hidden=false;view.focus()
  view.requestPointerLock?.()?.catch(()=>say('CLICK TO CAPTURE MOUSE'))
- if(!t)say('ELIMINATE ALL FOUR MUTATIONS',4)
+ if(!t)say('ELIMINATE ALL FOUR MUTATIONS',3)
 }
 document.onpointerlockchange=()=>{if(!document.pointerLockElement)pause()}
 window.onblur=pause

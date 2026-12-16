@@ -1,11 +1,11 @@
 const B=BABYLON,V=B.Vector3,C=B.Color3,H=C.FromHexString,M=B.MeshBuilder
-export function harbor(s,R,nav,cam){
+export function harbor(s,R,nav,cam,cpu){
  const world=new R.World({x:0,y:-16,z:0}),solid=[],parts=[],supplies=[],fires=[],fragile=[],lights=[],debris=[]
  const tex=(src,n)=>{let t=new B.Texture(src,s);t.uScale=t.vScale=n;return t}
  function mat(color,file,n=1,normal,shine=0){
-  const m=new B.StandardMaterial(color,s);m.diffuseColor=H(color);m.specularColor=new C(.3,.38,.44);m.specularPower=24
+  const m=new B.StandardMaterial(color,s);m.diffuseColor=H(color);m.specularColor=new C(.09,.13,.17);m.specularPower=24
   if(file)m.diffuseTexture=tex(file,n)
-  if(normal){m.bumpTexture=tex(normal,n);m.bumpTexture.level=.32}
+  if(normal){m.bumpTexture=tex(normal,n);m.bumpTexture.level=.48}
   if(shine){m.emissiveColor=m.diffuseColor.scale(shine);m.disableLighting=true}
   return m
  }
@@ -30,7 +30,7 @@ export function harbor(s,R,nav,cam){
   box(x,h/2,z,.14,h,.14,iron,true);box(x,h,z,1.6,.25,.34,black);box(x,h-.08,z-.09,1.42,.18,.32,ice)
   lights.push(new V(x,h-.18,z))
  }
- const road=mat('#8699a7','road.jpg',12,'normal.jpg');road.specularTexture=tex('rough.jpg',12);road.specularColor=new C(.94,.97,1);road.specularPower=48
+ const road=mat('#34495e','road.jpg',12,'normal.jpg');road.specularTexture=tex('rough.jpg',12);road.specularColor=new C(.94,.97,1);road.specularPower=16;road.bumpTexture.level=.52
  const floor=M.CreateGround('quay',{width:84,height:100},s);floor.material=road;floor.receiveShadows=true
  world.createCollider(R.ColliderDesc.cuboid(42,.2,50).setTranslation(0,-.2,0))
  const ocean=M.CreateGround('bay',{width:560,height:560},s),sea=mat('#112939',null,1,'normal.jpg');ocean.position.y=-.36;sea.bumpTexture.uScale=sea.bumpTexture.vScale=42;sea.bumpTexture.level=1.2;ocean.material=sea
@@ -101,15 +101,29 @@ export function harbor(s,R,nav,cam){
  }
  nav.createNavMesh([floor,...solid],{cs:.25,ch:.2,walkableSlopeAngle:38,walkableHeight:8,walkableClimb:2,walkableRadius:2,maxEdgeLen:40,maxSimplificationError:1.3,minRegionArea:8,mergeRegionArea:20,maxVertsPerPoly:6,detailSampleDist:4,detailSampleMaxError:1})
  nav.setDefaultQueryExtent(new V(5,3,5))
- for(let m of new Set(parts.map(a=>a.material))){
+ if(!cpu)for(let m of new Set(parts.map(a=>a.material))){
   let group=parts.filter(a=>a.material===m&&!a.parent&&!solid.includes(a)&&!supplies.includes(a))
   if(group.length>1){let merged=B.Mesh.MergeMeshes(group,true,true);merged.receiveShadows=true;merged.freezeWorldMatrix()}
  }
  const glow=new B.DynamicTexture('haze',128,s),ctx=glow.getContext(),g=ctx.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'white');g.addColorStop(.18,'#ffffff70');g.addColorStop(1,'#ffffff00');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);glow.hasAlpha=true;glow.update()
  const halo=mat('#a2deff',null,1,null,.8);halo.diffuseTexture=glow;halo.opacityTexture=glow;halo.alphaMode=B.Engine.ALPHA_ADD
- for(let p of lights){let a=M.CreatePlane('mist',{size:6},s);a.position.copyFrom(p);a.billboardMode=7;a.material=halo}
+ if(!cpu)for(let p of lights){let a=M.CreatePlane('mist',{size:6},s);a.position.copyFrom(p);a.billboardMode=7;a.material=halo}
  for(let p of fires){
-  let f=new B.ParticleSystem('blaze',210,s);f.particleTexture=glow;f.emitter=p;f.minEmitBox=new V(-.9,0,-.62);f.maxEmitBox=new V(.9,.2,.62);f.direction1=new V(-1,2,-.5);f.direction2=new V(.6,4,.5);f.minLifeTime=.3;f.maxLifeTime=1;f.minSize=.28;f.maxSize=1.8;f.color1=new B.Color4(1,.25,.015,.9);f.color2=new B.Color4(1,.56,.07,1);f.colorDead=new B.Color4(.52,.05,0,0);f.emitRate=125;f.updateSpeed=.012;f.start()
+  if(cpu)continue;let f=new B.ParticleSystem('blaze',210,s);f.particleTexture=glow;f.emitter=p;f.minEmitBox=new V(-.9,0,-.62);f.maxEmitBox=new V(.9,.2,.62);f.direction1=new V(-1,2,-.5);f.direction2=new V(.6,3.1,.5);f.minLifeTime=.3;f.maxLifeTime=1;f.minSize=.08;f.maxSize=.54;f.minScaleY=1.5;f.maxScaleY=3;f.color1=new B.Color4(1,.25,.015,.9);f.color2=new B.Color4(1,.56,.07,1);f.colorDead=new B.Color4(.28,.035,0,0);f.blendMode=B.ParticleSystem.BLENDMODE_ADD;f.emitRate=185;f.updateSpeed=.016;f.start()
+ }
+ if(!cpu){
+  const smear=new B.DynamicTexture('ripples',{width:128,height:512},s),brush=smear.getContext()
+  for(let i=0;i<3500;i++){
+    let v=Math.random(),x=Math.random(),a=Math.exp(-26*(x-.5)**2-12*(v-.5)**2)
+    brush.fillStyle='rgba(255,255,255,'+a*.46+')';brush.fillRect(128*x,512*v,Math.random()*13+1,Math.random()*2+.4)
+  }
+  smear.hasAlpha=true;smear.update()
+  for(let warm of [true,false]){
+   let m=mat(warm?'#ff5c14':'#7fc4ff',null,1,null,warm?1:.51);m.opacityTexture=smear;m.alphaMode=B.Engine.ALPHA_ADD
+   for(let p of warm?fires:lights){
+    let a=M.CreateGround('puddle',{width:warm?5:3.5,height:19},s);a.position.set(p.x,.024,p.z);a.material=m
+   }
+  }
  }
  let pool=Array.from({length:3},()=>new B.PointLight('local',V.Zero(),s))
  function update(dt,t){
@@ -132,5 +146,5 @@ export function harbor(s,R,nav,cam){
    let mesh=box(0,0,0,.26,.48,.46,concrete);mesh.rotationQuaternion=B.Quaternion.Identity();debris.push({body,mesh,life:4})
   }
  }
- return {solid,fragile,supplies,road,floor,world,update,smash,glow}
+ return {pieces:parts,fires,lights,solid,fragile,supplies,road,floor,world,update,smash,glow}
 }
