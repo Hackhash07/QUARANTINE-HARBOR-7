@@ -340,3 +340,39 @@ meter {
     font-size: 15vh;
   }
 }
+
+/* HARBOR-7 VISUAL OVERHAUL D: unmistakable cinematic HUD and combat UI */
+#hud { font-family: "Arial Narrow", "Helvetica Neue", sans-serif; }
+#hud::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:linear-gradient(180deg,rgba(0,15,22,.36),transparent 24%,transparent 72%,rgba(0,10,16,.58)),
+  repeating-linear-gradient(0deg,transparent 0 3px,rgba(1,15,20,.055) 4px 5px); }
+#top { top:3%; left:50%; transform:translateX(-50%); padding:8px 26px 10px;
+  background:linear-gradient(90deg,transparent,#061d28d9 15%,#061d28d9 85%,transparent);
+  border-bottom:2px solid #4ed8e6; text-shadow:0 0 16px #65efff; letter-spacing:.12em; }
+#top #clock { font-variant-numeric:tabular-nums; font-weight:800; }
+#bosses { top:12%; width:min(460px,38vw); }
+#bosses div { padding:8px 12px; border-left:3px solid #ff6245; border-bottom:1px solid #b84b3e;
+  box-shadow:0 6px 24px #0009; background:linear-gradient(90deg,#2b1119ed,#061820b9); }
+#vitals { bottom:4%; left:3%; padding:12px 18px; min-width:190px;
+  background:linear-gradient(105deg,#061820ed,#102d38c7); border-left:4px solid #55e6e0;
+  border-top:1px solid #4b8994; box-shadow:0 8px 28px #0009; }
+#vitals strong { color:#e7ffff; text-shadow:0 0 20px #32e6f855; font-weight:900; }
+#vitals small { color:#8ed9dc; }
+#vitals meter { width:100%; height:13px; accent-color:#6ef2c9; }
+#gear { bottom:4%; right:3%; padding:12px 20px; min-width:225px;
+  background:linear-gradient(255deg,#061820ed,#102d38c7); border-right:4px solid #ffab5c;
+  border-top:1px solid #4b8994; box-shadow:0 8px 28px #0009; }
+#gear strong { color:#fff5dc; text-shadow:0 0 20px #ff9a4a66; font-weight:900; }
+#gear small { color:#ffbf80; }
+#reticle { font-size:28px; color:#c7ffff; text-shadow:0 0 8px #37f4ff,0 0 2px #00141a;
+  filter:drop-shadow(0 0 5px #4defff); }
+#notice { font-weight:800; letter-spacing:.12em; text-shadow:0 2px 12px #000,0 0 20px #ff8e44; }
+#perf { top:10%; right:2%; padding:8px; background:#061820b8; color:#92d6df; font:12px monospace; }
+#menu main { filter:drop-shadow(0 12px 32px #000b); }
+#menu h1 { text-shadow:0 0 24px #fd563f77,0 10px 30px #000; }
+@media (max-width:650px) {
+  #vitals { min-width:0; padding:7px 9px; left:2%; }
+  #gear { min-width:0; padding:7px 9px; right:2%; }
+  #vitals strong,#gear strong { font-size:25px; }
+  #top { padding:5px 10px; }
+}
