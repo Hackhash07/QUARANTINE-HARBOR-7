@@ -10,6 +10,9 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder.js";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder.js";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder.js";
+import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture.js";
@@ -26,12 +29,15 @@ export const BABYLON = {
   FreeCamera,
   Ray,
   TransformNode,
+  Mesh,
+  VertexData,
   MeshBuilder: {
     CreateBox,
     CreateCylinder,
     CreateGround,
     CreatePlane,
     CreateDisc,
+    CreateTorus,
   },
   StandardMaterial,
   Texture,

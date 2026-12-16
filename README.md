@@ -23,3 +23,12 @@ This is a playable slice. The port has exterior structures, no explorable hospit
 Open [compatibility mode](https://harbor-7-last-survivor.butterycycle130.chatgpt.site/compat.html) for a smaller build. This runs the same round and Canvas renderer using Babylon.js math and scene components, grid navigation, and simpler collisions. It omits dynamic debris, GPU effects and skeletal playback. No WebAssembly, graphics adapter, or GLB download is required. The main menu offers a shortcut while loading and switches after 12 seconds of waiting for Start. The compatibility page reports a download issue if startup still stalls.
 
 After editing the shared game modules, run `npm run compat` to regenerate the standalone browser bundle and page. Run `node tests/loading.cjs` with Chromium at /usr/bin/chromium for normal, compatibility, failed dependency and stalled script tests.
+
+## Dock materials pass (review branch)
+
+This pass keeps the existing encounter, routes, collision, and live deployment unchanged.
+- Hardware graphics: the dock uses normal-mapped wet asphalt, a non-metallic roughness map, a restrained clear coat, and warmer checkpoint fixtures. The first breakable barrier can load Amal Kumar's [CC0 Concrete Road Barrier](https://polyhaven.com/a/concrete_road_barrier) from Poly Haven; its existing collision and breakable state are retained. If the asset does not load, the old appearance stays visible.
+- Compatibility graphics: the road texture is anchored to the ground instead of sliding in screen space, nearby containers receive textured faces, and the fallback no longer assumes every material has a diffuseColor. The smaller bundle now includes the geometry types it needs.
+- Assets: `quay-orm.png` is a wet roughness remap of the existing CC0 Poly Haven aerial asphalt. `dock-barrier.glb` is a locally packed derivative of the CC0 asset. Its textures are resized to 768 pixels; `build/pack-barrier.py` documents the conversion.
+- Verify using `npm test`, `npm run compat`, `node tests/loading.cjs compat cpu` and `npm run round`. Set `CHROMIUM` if Chromium is not at its standard location. Use `node tests/dock-capture.cjs /tmp/dock cpu` for matched gameplay camera positions.
+- This is a graphics and compatibility pass, not a photorealistic native build. The existing character, vehicle and equipment models still limit realism. MacBook M2 performance has not been measured.

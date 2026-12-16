@@ -101,11 +101,26 @@ export function harbor(s, R, nav, cam, cpu) {
     box(x, h - 0.08, z - 0.09, 1.42, 0.18, 0.32, ice);
     lights.push(new V(x, h - 0.18, z));
   }
-  const road = mat("#34495e", "road.jpg", 12, "normal.jpg");
-  road.specularTexture = tex("rough.jpg", 12);
-  road.specularColor = new C(0.94, 0.97, 1);
-  road.specularPower = 38; // 3. Sharper wet asphalt reflections
-  road.bumpTexture.level = 0.72; // 4. More visible road microrelief
+  const pbrRoad = !cpu && new B.PBRMaterial("quay-wet-asphalt", s);
+  const road = pbrRoad || mat("#34495e", "road.jpg", 12, "normal.jpg");
+  if (pbrRoad) {
+    road.albedoTexture = tex("road.jpg", 12);
+    road.albedoColor = new C(.72, .72, .72);
+    road.bumpTexture = tex("normal.jpg", 12);
+    road.bumpTexture.level = .49;
+    road.metallicTexture = tex("quay-orm.png", 12);
+    road.metallicTexture.gammaSpace = false;
+    road.useRoughnessFromMetallicTextureAlpha = false;
+    road.useRoughnessFromMetallicTextureGreen = true;
+    road.useMetallnessFromMetallicTextureBlue = true;
+    road.metallic = 0;
+    road.roughness = 1;
+    road.maxSimultaneousLights = 7;
+    road.environmentIntensity = .66;
+    road.clearCoat.isEnabled = true;
+    road.clearCoat.intensity = .19;
+    road.clearCoat.roughness = .19;
+  }
   const floor = M.CreateGround("quay", { width: 84, height: 100 }, s);
   floor.material = road;
   floor.receiveShadows = true;
@@ -121,6 +136,11 @@ export function harbor(s, R, nav, cam, cpu) {
   puddleMat.alpha = 0.43;
   puddleMat.backFaceCulling = false;
   puddleMat.disableDepthWrite = true;
+  if (!cpu) {
+    // A shared micro-normal breaks the reflections without a mirror render pass.
+    puddleMat.bumpTexture = tex("normal.jpg", 1);
+    puddleMat.bumpTexture.level = .18;
+  }
   const puddles = [];
   for (let i = 0; i < 34; i++) {
     const seed = i * 2.399963229728653;
@@ -147,6 +167,9 @@ export function harbor(s, R, nav, cam, cpu) {
     data.positions = positions;
     data.indices = indices;
     data.normals = normals;
+    data.uvs = [0.5, 0.5, ...shape.flatMap(v => [
+      0.5 + (v.x - x) / (2 * r), 0.5 + (v.z - z) / r,
+    ])];
     data.applyToMesh(p);
     p.material = puddleMat;
     p.isPickable = false;
@@ -202,35 +225,25 @@ export function harbor(s, R, nav, cam, cpu) {
   // VISUAL MILESTONE E: floodlit quarantine checkpoint, cinematic light pools
   // and warning beacons. Purely visual; no new collision or navmesh blockers.
   const checkpointDark = mat("#18252b");
-  const checkpointTrim = mat("#f5a02d", null, 1, null, 0.5);
+  const checkpointTrim = mat("#a07a39", "rust.jpg", 1, "metal.jpg");
   const checkpointGlow = mat("#ff4d2d", null, 1, null, 2.5);
-  const beamMat = new B.StandardMaterial("checkpoint-light-cones", s);
-  beamMat.diffuseColor = new C(0.42, 0.78, 1);
-  beamMat.emissiveColor = new C(0.13, 0.35, 0.6);
-  beamMat.alpha = 0.075;
-  beamMat.backFaceCulling = false;
-  beamMat.disableLighting = true;
-  beamMat.disableDepthWrite = true;
-  const checkpointBeacons = [];
   function beacon(x, y, z) {
     const cap = M.CreateCylinder("quarantine-warning-beacon", { diameter: 0.42, height: 0.36, tessellation: 12 }, s);
     cap.position.set(x, y, z);
     cap.material = checkpointGlow;
     cap.isPickable = false;
-    checkpointBeacons.push(cap);
+
   }
+  const lampFace = mat("#ffe1ae", null, 1, null, 1.6);
   // The player spawns at z=-26, facing into this checkpoint.
   for (const x of [-7.1, 7.1]) {
     box(x, 3.4, -13, 0.75, 6.8, 0.85, checkpointDark);
-    box(x, 3.45, -13.47, 0.84, 5.9, 0.09, checkpointTrim);
+    box(x + Math.sign(x) * .19, 3.45, -13.47, 0.14, 5.9, 0.09, checkpointTrim);
     box(x, 6.6, -13, 1.5, 0.2, 1.2, checkpointTrim);
     beacon(x, 7.02, -13);
-    const cone = M.CreateCylinder("checkpoint-floodlight-volume", {
-      height: 8.5, diameterTop: 0.3, diameterBottom: 7.2, tessellation: 20
-    }, s);
-    cone.position.set(x, 3.5, -13);
-    cone.material = beamMat;
-    cone.isPickable = false;
+    box(x, 6.36, -13.54, .62, .23, .25, lampFace);
+    lights.push(new V(x, 6.30, -13.65));
+
   }
   box(0, 6.8, -13, 14.6, 0.78, 0.9, checkpointDark);
   box(0, 6.82, -13.53, 12.8, 0.12, 0.12, checkpointTrim);
@@ -259,7 +272,10 @@ export function harbor(s, R, nav, cam, cpu) {
   }
   // VISUAL MILESTONE F: densely dressed quarantine harbor.
   // Decorative objects deliberately have no physics colliders, keeping combat paths clear.
-  const hazardPaint = mat("#d7a53d");
+  const hazardPaint = mat("#a48953");
+  const cargoGasket = mat("#252d31");
+  const cargoLabel = mat("#83796a", "rust.jpg", 1);
+  const cargoEdge = mat("#646258", "rust.jpg", 1, "metal.jpg");
   const rustDark = mat("#4c2c24", "rust.jpg", 1);
   const tarpBlue = mat("#153f51");
   const emergency = mat("#ff6b22", null, 1, null, 1.4);
@@ -375,6 +391,22 @@ export function harbor(s, R, nav, cam, cpu) {
         box(x, y + j, z + side * 4.51, 3, 0.14, 0.1, iron);
       for (let j of [-1.36, -0.32, 0.32, 1.36])
         box(x + j, y, z + side * 4.56, 0.052, 2.68, 0.06, iron);
+    }
+    // Detail only the spawn-side cargo doors. Render batches retain the existing colliders.
+    if (level === 0 && (z === -17 || z === -36) && Math.abs(x) < 14) {
+      for (const side of [-1, 1]) {
+        box(x, y, z + side * 4.52, .036, 2.61, .022, cargoGasket);
+        for (const dx of [-.98, .98]) {
+          box(x + dx, y, z + side * 4.57, .038, 2.39, .038, cargoEdge);
+          box(x + dx + .12, y - .21, z + side * 4.61, .27, .056, .06, cargoEdge);
+          for (const dy of [-.91, .88]) {
+            box(x + dx, y + dy, z + side * 4.55, .17, .14, .08, cargoEdge);
+          }
+        }
+        for (const dx of [-1.39, 1.39]) for (const dy of [-1.26, 1.26])
+          box(x + dx, y + dy, z + side * 4.55, .18, .16, .10, cargoEdge);
+        box(x + .81, y - .55, z + side * 4.54, .28, .22, .041, cargoLabel);
+      }
     }
     sign(x + 0.77, y + 0.7, z - 4.6, "H7-" + (304 + c), 1.1, 0.29);
     box(x - 0.78, y - 0.46, z - 4.6, 0.36, 0.36, 0.015, yellow).rotation.z =
@@ -662,7 +694,8 @@ export function harbor(s, R, nav, cam, cpu) {
     pool.forEach((l, i) => {
       l.position.copyFrom(i ? lights[i - 1] : fires[0]);
       l.range = i ? 19 : 12;
-      l.diffuse = i ? new C(0.56, 0.79, 1) : new C(1, 0.27, 0.04);
+      l.diffuse = !i ? new C(1, 0.36, 0.13)
+        : l.position.z === -13.65 ? new C(1, .79, .48) : new C(.72, .84, 1);
       l.intensity = i ? 1.5 : 2 + Math.random();
     });
     if (!world) return;

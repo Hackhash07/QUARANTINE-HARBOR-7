@@ -1,7 +1,7 @@
 const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     args: ["--disable-webgl", "--disable-dev-shm-usage"],
   });
   try {
@@ -23,7 +23,7 @@ const { chromium } = require("playwright");
             (new URL(route.request().url()).pathname.slice(1) || "index.html"),
         }),
     );
-    await p.route("**/game.js", (route) =>
+    await p.route(/\/game\.js(?:\?|$)/, (route) =>
       route.fulfill({
         contentType: "text/javascript",
         body:

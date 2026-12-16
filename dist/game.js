@@ -219,11 +219,11 @@ async function init() {
   window.phase("Building harbor");
   if (!compat) nav = new B.RecastJSPlugin(rc);
   hemi = new B.HemisphericLight("overcast", new V(0.2, 1, -0.2), s);
-  hemi.diffuse = new C(0.54, 0.71, 0.94);
-  hemi.intensity = 0.52;
+  hemi.diffuse = new C(0.72, 0.81, 0.91);
+  hemi.intensity = 0.44;
   hemi.groundColor = new C(0.21, 0.25, 0.33);
   sky = new B.DirectionalLight("moon", new V(-0.42, -0.8, 0.48), s);
-  sky.diffuse = new C(0.62, 0.81, 1);
+  sky.diffuse = new C(0.73, 0.84, 1);
   sky.intensity = 0.46;
   sky.position = new V(17, 38, -22);
   shadow = cpu
@@ -251,13 +251,34 @@ async function init() {
   port = harbor(s, R, nav, cam, cpu);
   for (let m of s.materials)
     if (m instanceof B.StandardMaterial) m.maxSimultaneousLights = 7;
-  if (!cpu) {
-    let reflection = env.clone();
-    reflection.coordinatesMode = B.Texture.PLANAR_MODE;
-    reflection.level = 0.052;
-    port.road.reflectionTexture = reflection;
-  }
   for (let a of port.solid) shadow.addShadowCaster(a);
+  // Improve the spawn-side barrier without changing navigation, collisions or damage.
+  // Keep its existing proxy when the optional scanned asset cannot load.
+  const appearanceScene = s, appearancePort = port, appearanceShadow = shadow;
+  if (!cpu) B.SceneLoader.LoadAssetContainerAsync("./", "dock-barrier.glb", appearanceScene)
+    .then((asset) => {
+      if (appearanceScene.isDisposed || s !== appearanceScene) { asset.dispose(); return; }
+      const proxy = appearancePort.fragile[0];
+      if (!proxy || !proxy.isEnabled()) { asset.dispose(); return; }
+      const stripeMeshes = proxy.getChildMeshes();
+      const model = asset.instantiateModelsToScene(n => "scanned-dock-" + n);
+      const mount = new B.TransformNode("dock-barrier-appearance", appearanceScene);
+      mount.parent = proxy;
+      mount.position.y = -.51;
+      mount.scaling.set(1.92, 1.25, .84);
+      for (const child of model.rootNodes) {
+        child.parent = mount;
+        for (const mesh of child.getChildMeshes()) {
+          mesh.isPickable = false;
+          mesh.receiveShadows = true;
+          appearanceShadow.addShadowCaster(mesh);
+        }
+      }
+      stripeMeshes.forEach(mesh => { mesh.isVisible = false; });
+      proxy.isVisible = false;
+    })
+    .catch(err => console.warn("Using dock barrier proxy", err.message));
+
   if (compat) {
     ({ nav, player, controller } = walking(port.solid));
   } else {
@@ -282,7 +303,7 @@ async function init() {
       cinematic.fxaaEnabled = true;
       cinematic.bloomEnabled = true;
       cinematic.bloomThreshold = 0.72;
-      cinematic.bloomWeight = 0.23;
+      cinematic.bloomWeight = 0.13;
       cinematic.bloomKernel = 48;
       cinematic.bloomScale = 0.5;
       cinematic.imageProcessingEnabled = true;
@@ -290,7 +311,7 @@ async function init() {
       ip.toneMappingEnabled = true;
       ip.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
       ip.exposure = 1.25;
-      ip.contrast = 1.3;
+      ip.contrast = 1.18;
       ip.vignetteEnabled = true;
       ip.vignetteWeight = 1.45;
       ip.vignetteStretch = 0.2;
@@ -1091,7 +1112,7 @@ function resetRound() {
   cam.fov = 1.14;
   view.style.filter = "";
   flash.intensity = 0;
-  hemi.intensity = 0.52;
+  hemi.intensity = 0.44;
   light.setEnabled(true);
   done = night = aim = fire = false;
   keys = {};

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>HARBOR-7 • The Last Survivor</title>
-    <link rel="stylesheet" href="game.css?v=20261216d" />
+    <link rel="stylesheet" href="game.css?v=dock-pass-01" />
     <link rel="stylesheet" href="atmosphere.css" />
   </head>
   <body>
@@ -117,18 +117,18 @@
         <p id="info"></p>
       </section>
     </dialog>
-    <div id="build-proof" style="position:fixed;bottom:6px;left:9px;z-index:100;pointer-events:none;color:#b8d9d6;background:#07151bc9;border:1px solid #4d777c;padding:4px 7px;border-radius:4px;font:10px monospace;letter-spacing:.4px">HARBOR-7 • BUILD D • CINEMATIC HUD</div>
+    <div hidden id="build-proof" style="position:fixed;bottom:6px;left:9px;z-index:100;pointer-events:none;color:#b8d9d6;background:#07151bc9;border:1px solid #4d777c;padding:4px 7px;border-radius:4px;font:10px monospace;letter-spacing:.4px">HARBOR-7 • BUILD D • CINEMATIC HUD</div>
     <style>
       #h7-fx-status { position:fixed; top:12px; right:12px; z-index:100; color:#e8ffff; background:rgba(2,16,22,.85); border:1px solid #54c7d3; border-radius:5px; padding:8px 11px; font:11px/1.5 monospace; pointer-events:none; box-shadow:0 0 20px #00d5ff25; }
       #h7-fx-status strong { color:#78e7ff; }
       #h7-fx-status .h7-status-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#ff9e55; margin-right:6px; }
       #h7-fx-status[data-ready="yes"] .h7-status-dot { background:#55f4a2; }
     </style>
-    <div id="h7-fx-status" data-ready="no"><span class="h7-status-dot"></span><strong>H7 VISUAL BUILD D</strong><div id="h7-fx-message">Waiting for game module…</div></div>
+    <div hidden id="h7-fx-status" data-ready="no"><span class="h7-status-dot"></span><strong>DOCK MATERIAL PASS</strong><div id="h7-fx-message">Waiting for game module…</div></div>
     <script src="menu.js"></script>
     <script defer src="atmosphere.js"></script>
     <script defer src="babylon.js"></script>
     <script defer src="babylonjs.loaders.min.js"></script>
-    <script type="module" src="game.js?v=20261216d"></script>
+    <script type="module" src="game.js?v=dock-pass-01"></script>
   </body>
 </html>

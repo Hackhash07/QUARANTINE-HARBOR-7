@@ -21,6 +21,12 @@ export function equipment(s, cam) {
   // Weapon materials: physically based metal, rubber and painted alloy.
   // Environment reflections come from the harbor HDR cubemap.
   function paint(hex, glow = false, metalness = 0.6, roughness = 0.42) {
+    if (!B.PBRMaterial) {
+      const basic = new B.StandardMaterial("gear-compat-" + hex, s);
+      basic.diffuseColor = C.FromHexString(hex);
+      if (glow) basic.emissiveColor = basic.diffuseColor.scale(.5);
+      return basic;
+    }
     const m = new B.PBRMaterial("weapon-pbr-" + hex, s);
     m.albedoColor = C.FromHexString(hex);
     m.metallic = glow ? 0.12 : metalness;
