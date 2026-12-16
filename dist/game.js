@@ -492,6 +492,32 @@ function impactSparks(position, energy = false) {
   sparks.disposeOnStop = true;
   sparks.start();
 }
+// Screen-space hit confirmation, designed to remain legible in rain and darkness.
+let hitMarker;
+function showHitMarker(critical = false) {
+  if (!hitMarker) {
+    hitMarker = document.createElement("div");
+    hitMarker.id = "h7-hit-marker";
+    Object.assign(hitMarker.style, {
+      position: "fixed", left: "50%", top: "50%", width: "36px", height: "36px",
+      marginLeft: "-18px", marginTop: "-18px", pointerEvents: "none",
+      zIndex: "30", opacity: "0", transition: "opacity 110ms ease-out, transform 110ms ease-out",
+      transform: "scale(1.2)"
+    });
+    hitMarker.innerHTML = '<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><path d="M6 6l8 8M30 6l-8 8M6 30l8-8M30 30l-8-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
+    document.body.appendChild(hitMarker);
+  }
+  hitMarker.style.color = critical ? "#ff9c40" : "#e6faff";
+  hitMarker.style.transition = "none";
+  hitMarker.style.opacity = "1";
+  hitMarker.style.transform = "scale(0.85)";
+  clearTimeout(showHitMarker.timer);
+  showHitMarker.timer = setTimeout(() => {
+    hitMarker.style.transition = "opacity 140ms ease-out, transform 140ms ease-out";
+    hitMarker.style.opacity = "0";
+    hitMarker.style.transform = "scale(1.2)";
+  }, 75);
+}
 function shoot(i) {
   let k = kit[i],
     bomb = i === -1;
@@ -560,7 +586,7 @@ function shoot(i) {
     }
   }
   if (target) {
-    if (!bomb) hits++;
+    if (!bomb) { hits++; showHitMarker(critical); }
     $("reticle").style.color = critical ? "orange" : "red";
     setTimeout(() => ($("reticle").style.color = ""), 100);
   }
