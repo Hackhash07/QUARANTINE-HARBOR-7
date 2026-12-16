@@ -33,7 +33,10 @@ export function equipment(s, cam) {
     copper = paint("#ae542f"),
     blue = paint("#3befff", true),
     orange = paint("#ff4213", true),
-    cloth = paint("#444d48");
+    cloth = paint("#444d48"),
+    lens = paint("#173e54");
+  lens.specularColor = new C(0.85, 0.94, 1);
+  lens.specularPower = 120;
   function change(i) {
     root.getChildMeshes().forEach((m) => m.dispose());
     let large = [3, 4, 5, 10, 11].includes(i),
@@ -46,7 +49,7 @@ export function equipment(s, cam) {
       let a = round
         ? B.MeshBuilder.CreateCylinder(
             "kit",
-            { diameter: w, height: d, tessellation: 20 },
+            { diameter: w, height: d, tessellation: 12 },
             s,
           )
         : B.MeshBuilder.CreateBox("kit", { width: w, height: h, depth: d }, s);
@@ -146,7 +149,7 @@ export function equipment(s, cam) {
       }
       // Distinct optic and lens give a stronger first-person silhouette.
       part(0, 0.153, 0.29, 0.087, 0.074, 0.098, coal);
-      part(0, 0.158, 0.344, 0.064, 0.051, 0.009, blue);
+      part(0, 0.158, 0.344, 0.064, 0.051, 0.009, lens);
       part(0, 0.113, 0.29, 0.042, 0.029, 0.12, alloy);
       // Barrel shroud, ventilation cuts, and a recognizable muzzle brake.
       const muzzleZ = len + 0.24;
