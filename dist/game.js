@@ -471,7 +471,7 @@ function damageVignette() {
   });
 }
 function impactSparks(position, energy = false) {
-  if (cpu || !s || !port?.glow) return;
+  if (!s || !port?.glow || cpu) return;
   const sparks = new B.ParticleSystem("hit-sparks", 24, s);
   sparks.particleTexture = port.glow;
   sparks.emitter = position.clone();
@@ -480,14 +480,14 @@ function impactSparks(position, energy = false) {
   sparks.direction1 = new V(-2, 0.4, -2);
   sparks.direction2 = new V(2, 3, 2);
   sparks.minLifeTime = 0.08;
-  sparks.maxLifeTime = 0.28;
-  sparks.minSize = 0.025;
-  sparks.maxSize = 0.09;
+  sparks.maxLifeTime = 0.42;
+  sparks.minSize = 0.075;
+  sparks.maxSize = 0.21;
   sparks.color1 = energy ? new B.Color4(0.2, 0.9, 1, 1) : new B.Color4(1, 0.75, 0.32, 1);
   sparks.color2 = energy ? new B.Color4(0.1, 0.4, 1, 0.7) : new B.Color4(1, 0.27, 0.08, 0.7);
   sparks.colorDead = new B.Color4(0, 0, 0, 0);
   sparks.emitRate = 0;
-  sparks.manualEmitCount = 12;
+  sparks.manualEmitCount = 28;
   sparks.targetStopDuration = 0.03;
   sparks.disposeOnStop = true;
   sparks.start();
@@ -547,11 +547,13 @@ function shoot(i) {
     flash.position = o.add(dir.scale(1.1));
     flash.diffuse = i >= 8 ? new C(0.1, 0.85, 1) : new C(1, 0.42, 0.12);
     flash.intensity = 3;
-    if (target)
+    if (target) {
+      impactSparks(impact, i >= 8);
       hurt(
         target,
         k[3] * (critical ? 2.5 : 1) * (i === 1 && dist > 15 ? 0.4 : 1),
       );
+    }
     else if (object) {
       impactSparks(impact, i >= 8);
       port.smash(object);
