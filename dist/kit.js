@@ -127,6 +127,39 @@ export function equipment(s, cam) {
           j % 2 ? trim : rubber,
           true,
         );
+    // Weapon silhouette pass: layered receiver, detachable magazine, stock,
+    // charging assembly, optic glass and a restrained muzzle assembly.
+    // All elements remain attached to the existing first-person weapon root.
+    if (![6, 7].includes(i)) {
+      const bodyEnd = Math.max(0.33, len * 0.72);
+      part(0, -0.022, bodyEnd * 0.49, width * 1.22, 0.12, bodyEnd * 0.68, alloy);
+      part(0, 0.088, bodyEnd * 0.48, width * 0.93, 0.027, bodyEnd * 0.49, coal);
+      part(0, -0.115, 0.18, width * 0.67, 0.16, 0.10, rubber);
+      const magazine = part(0, -0.174, 0.27, width * 0.76, 0.20, 0.085, coal);
+      magazine.rotation.x = -0.16;
+      part(0, -0.265, 0.292, width * 0.82, 0.025, 0.098, alloy);
+      for (const side of [-1, 1]) {
+        part(side * (width * 0.64), 0.012, 0.26, 0.009, 0.078, 0.17, rubber);
+        part(side * (width * 0.65), 0.035, 0.32, 0.011, 0.014, 0.056, copper);
+        part(side * (width * 0.58), -0.038, 0.17, 0.012, 0.017, 0.066, coal);
+      }
+      // Distinct optic and lens give a stronger first-person silhouette.
+      part(0, 0.153, 0.29, 0.087, 0.074, 0.098, coal);
+      part(0, 0.158, 0.344, 0.064, 0.051, 0.009, blue);
+      part(0, 0.113, 0.29, 0.042, 0.029, 0.12, alloy);
+      // Barrel shroud, ventilation cuts, and a recognizable muzzle brake.
+      const muzzleZ = len + 0.24;
+      part(0, -0.002, muzzleZ, width * 0.55, 0, 0.13, coal, true);
+      part(0, -0.002, muzzleZ + 0.067, width * 0.75, 0, 0.035, alloy, true);
+      for (const side of [-1, 1])
+        part(side * width * 0.39, 0.006, len * 0.82, 0.015, 0.034, 0.14, copper);
+      if ([0, 2, 3, 8, 9, 10].includes(i)) {
+        part(0, -0.047, 0.03, width * 0.88, 0.105, 0.22, rubber);
+        part(0, -0.043, -0.09, width * 1.05, 0.072, 0.16, alloy);
+        for (const side of [-1, 1])
+          part(side * width * 0.48, -0.045, -0.11, 0.015, 0.077, 0.12, coal);
+      }
+    }
     let hand = part(-0.17, -0.175, 0.24, 0.129, 0, 0.41, cloth, true);
     hand.rotation.y = 0.62;
     hand.rotation.x = 1.1;
