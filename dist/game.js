@@ -449,6 +449,49 @@ function refill() {
     sound(2200, 0.35, 0.36);
   }
 }
+// Reusable combat feedback: short-lived GPU sparks and a damage-edge vignette.
+let damageOverlay;
+function damageVignette() {
+  if (!damageOverlay) {
+    damageOverlay = document.createElement("div");
+    damageOverlay.id = "harbor-damage-vignette";
+    Object.assign(damageOverlay.style, {
+      position: "fixed", inset: "0", zIndex: "25", pointerEvents: "none",
+      opacity: "0", transition: "opacity 240ms ease-out",
+      background: "radial-gradient(ellipse at center, transparent 35%, rgba(145,0,0,.65) 100%)"
+    });
+    document.body.appendChild(damageOverlay);
+  }
+  damageOverlay.style.transition = "none";
+  damageOverlay.style.opacity = "0.85";
+  requestAnimationFrame(() => {
+    if (!damageOverlay) return;
+    damageOverlay.style.transition = "opacity 440ms ease-out";
+    damageOverlay.style.opacity = "0";
+  });
+}
+function impactSparks(position, energy = false) {
+  if (cpu || !s || !port?.glow) return;
+  const sparks = new B.ParticleSystem("hit-sparks", 24, s);
+  sparks.particleTexture = port.glow;
+  sparks.emitter = position.clone();
+  sparks.minEmitBox = new V(-0.06, -0.06, -0.06);
+  sparks.maxEmitBox = new V(0.06, 0.06, 0.06);
+  sparks.direction1 = new V(-2, 0.4, -2);
+  sparks.direction2 = new V(2, 3, 2);
+  sparks.minLifeTime = 0.08;
+  sparks.maxLifeTime = 0.28;
+  sparks.minSize = 0.025;
+  sparks.maxSize = 0.09;
+  sparks.color1 = energy ? new B.Color4(0.2, 0.9, 1, 1) : new B.Color4(1, 0.75, 0.32, 1);
+  sparks.color2 = energy ? new B.Color4(0.1, 0.4, 1, 0.7) : new B.Color4(1, 0.27, 0.08, 0.7);
+  sparks.colorDead = new B.Color4(0, 0, 0, 0);
+  sparks.emitRate = 0;
+  sparks.manualEmitCount = 12;
+  sparks.targetStopDuration = 0.03;
+  sparks.disposeOnStop = true;
+  sparks.start();
+}
 function shoot(i) {
   let k = kit[i],
     bomb = i === -1;
@@ -509,7 +552,10 @@ function shoot(i) {
         target,
         k[3] * (critical ? 2.5 : 1) * (i === 1 && dist > 15 ? 0.4 : 1),
       );
-    else if (object) port.smash(object);
+    else if (object) {
+      impactSparks(impact, i >= 8);
+      port.smash(object);
+    }
   }
   if (target) {
     if (!bomb) hits++;
@@ -525,6 +571,7 @@ function damage(d) {
   hp -= d - absorbed;
   lastHit = t;
   sound(240, 0.55, 0.75);
+  damageVignette();
 }
 function enemies(dt, pos) {
   let goal = nav.getClosestPoint(pos);
