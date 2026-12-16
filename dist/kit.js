@@ -18,25 +18,27 @@ export const kit = [
 export function equipment(s, cam) {
   let root = new B.TransformNode("gear", s);
   root.parent = cam;
-  function paint(hex, glow = false) {
-    let m = new B.StandardMaterial(hex, s);
-    m.diffuseColor = C.FromHexString(hex);
-    m.specularColor = new C(0.55, 0.63, 0.7);
-    m.specularPower = glow ? 64 : 78;
-    m.ambientColor = m.diffuseColor.scale(0.12);
-    if (glow) m.emissiveColor = m.diffuseColor.scale(1.15);
+  // Weapon materials: physically based metal, rubber and painted alloy.
+  // Environment reflections come from the harbor HDR cubemap.
+  function paint(hex, glow = false, metalness = 0.6, roughness = 0.42) {
+    const m = new B.PBRMaterial("weapon-pbr-" + hex, s);
+    m.albedoColor = C.FromHexString(hex);
+    m.metallic = glow ? 0.12 : metalness;
+    m.roughness = glow ? 0.23 : roughness;
+    m.environmentIntensity = 0.72;
+    m.directIntensity = 1.15;
+    if (glow) m.emissiveColor = m.albedoColor.scale(2.3);
     return m;
   }
-  let alloy = paint("#414853"),
-    coal = paint("#15191f"),
-    rubber = paint("#262930"),
-    copper = paint("#ae542f"),
+  let alloy = paint("#414853", false, 0.92, 0.28),
+    coal = paint("#15191f", false, 0.72, 0.35),
+    rubber = paint("#262930", false, 0.03, 0.88),
+    copper = paint("#ae542f", false, 0.85, 0.31),
     blue = paint("#3befff", true),
     orange = paint("#ff4213", true),
-    cloth = paint("#444d48"),
-    lens = paint("#173e54");
-  lens.specularColor = new C(0.85, 0.94, 1);
-  lens.specularPower = 120;
+    cloth = paint("#444d48", false, 0.02, 0.96),
+    lens = paint("#173e54", false, 0.08, 0.08);
+  lens.alpha = 0.87;
   // Reusable illuminated reflex reticle: one texture/material for all weapons.
   // A dynamic canvas is created once, never recreated on weapon switching.
   const reticleTexture = new B.DynamicTexture("optic-reticle", { width: 256, height: 256 }, s, false);
