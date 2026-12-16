@@ -22,8 +22,9 @@ export function equipment(s, cam) {
     let m = new B.StandardMaterial(hex, s);
     m.diffuseColor = C.FromHexString(hex);
     m.specularColor = new C(0.55, 0.63, 0.7);
-    m.specularPower = 32;
-    if (glow) m.emissiveColor = m.diffuseColor.scale(2);
+    m.specularPower = glow ? 64 : 78;
+    m.ambientColor = m.diffuseColor.scale(0.12);
+    if (glow) m.emissiveColor = m.diffuseColor.scale(1.15);
     return m;
   }
   let alloy = paint("#414853"),
