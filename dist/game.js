@@ -11,6 +11,10 @@ const B = BABYLON,
   C = B.Color3,
   { sin, cos, max, min, random, abs } = Math,
   clamp = (x, a, b) => min(b, max(a, x));
+const graphicsStatus = document.getElementById("h7-fx-status");
+const graphicsMessage = document.getElementById("h7-fx-message");
+if (graphicsStatus) graphicsStatus.dataset.ready = "yes";
+if (graphicsMessage) graphicsMessage.textContent = "Game module loaded • impact FX available";
 const names = ["infected", "brineback", "lantern", "undertow", "breakwater"],
   height = [1.84, 5.85, 7.81, 6.3, 7.32],
   weak = [1.65, 4.05, 5.1, 5.06, 5.35];
