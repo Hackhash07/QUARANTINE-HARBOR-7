@@ -270,6 +270,61 @@ async function init() {
   }
   glow = cpu ? {} : new B.GlowLayer("bloom", s, { mainTextureRatio: 0.35 });
   glow.intensity = 0.56;
+  // CINEMATIC RENDERER G: filmic image treatment, volumetric atmosphere,
+  // lightning storm, and responsive color grading. Quality-gated for M2 hardware.
+  let cinematic = null;
+  let stormFlash = null;
+  let stormTime = 0;
+  let nextLightning = 5;
+  if (!cpu) {
+    try {
+      cinematic = new B.DefaultRenderingPipeline("harbor7-cinematic", true, s, [cam]);
+      cinematic.fxaaEnabled = true;
+      cinematic.bloomEnabled = true;
+      cinematic.bloomThreshold = 0.72;
+      cinematic.bloomWeight = 0.23;
+      cinematic.bloomKernel = 48;
+      cinematic.bloomScale = 0.5;
+      cinematic.imageProcessingEnabled = true;
+      const ip = s.imageProcessingConfiguration;
+      ip.toneMappingEnabled = true;
+      ip.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+      ip.exposure = 1.25;
+      ip.contrast = 1.3;
+      ip.vignetteEnabled = true;
+      ip.vignetteWeight = 1.45;
+      ip.vignetteStretch = 0.2;
+      ip.vignetteColor = new B.Color4(0.015, 0.035, 0.055, 1);
+      ip.vignetteBlendMode = B.ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
+      cinematic.chromaticAberrationEnabled = false;
+      cinematic.grainEnabled = true;
+      cinematic.grain.intensity = 6;
+      cinematic.grain.animated = true;
+    } catch (err) {
+      console.warn("Optional cinematic effects disabled", err);
+      try { cinematic?.dispose(); } catch {}
+      cinematic = null;
+    }
+    stormFlash = new B.HemisphericLight("lightning-sky", new V(0, 1, 0), s);
+    stormFlash.diffuse = new C(0.66, 0.82, 1);
+    stormFlash.intensity = 0;
+    const stormTint = new C(0.18, 0.28, 0.36);
+    s.onBeforeRenderObservable.add(() => {
+      const dt = Math.min(0.08, s.getEngine().getDeltaTime() / 1000);
+      stormTime += dt;
+      const flashPhase = stormTime - nextLightning;
+      let flashAmount = 0;
+      if (flashPhase >= 0 && flashPhase < 0.55) {
+        flashAmount = flashPhase < 0.075 ? 2.8 :
+          flashPhase < 0.17 ? 0.12 :
+          flashPhase < 0.25 ? 1.8 : 0;
+      }
+      if (flashPhase > 0.6) nextLightning = stormTime + 9 + Math.random() * 17;
+      stormFlash.intensity = flashAmount;
+      sky.intensity = 0.46 + flashAmount * 0.2;
+      s.fogColor = stormTint.scale(1 + flashAmount * 0.23);
+    });
+  }
   gear = equipment(s, cam);
   gear.change(0);
   if (!cpu) {
