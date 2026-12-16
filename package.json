@@ -1,14 +1,14 @@
 {
-  "name": "harbor",
+  "name": "harbor-7",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "The Last Survivor, a browser survival FPS",
   "scripts": {
-    "test": "node --check dist/game.js && node --check dist/world.js && node --check dist/kit.js"
+    "test": "node --check dist/game.js && node --check dist/world.js && node --check dist/kit.js && node --check dist/menu.js && node --check dist/software.js",
+    "round": "node tests/round.cjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -17,5 +17,9 @@
     "babylonjs": "^8.32.0",
     "babylonjs-loaders": "^8.32.0",
     "recast-detour": "^1.6.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3"
   }
 }

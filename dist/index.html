@@ -1,26 +1,123 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HARBOR-7 • The Last Survivor</title><link rel="stylesheet" href="game.css"></head><body>
-<canvas id="view" tabindex="0"></canvas>
-<section id="hud" hidden>
-<div id="top"><span id="clock">00:00</span><small id="score"></small></div><div id="perf"></div>
-<div id="bosses"></div><div id="notice"></div><div id="reticle">＋</div>
-<div id="vitals"><strong id="health"></strong><small id="armor"></small><meter id="energy" max="100"></meter></div>
-<div id="gear"><small id="gun"></small><strong id="count"></strong></div>
-</section>
-<section id="menu">
-<main>
-<div id="brand"><div class="kicker"><i></i> QUARANTINE ZONE &nbsp; // &nbsp; 07</div>
-<h1>HARBOR-<em>7</em></h1>
-<div class="sub">THE LAST SURVIVOR</div></div>
-<h2 id="heading" hidden></h2><div id="report"></div>
-<nav>
-<button id="start"><svg viewBox="0 0 24 24"><path d="M5 3L21 12L5 21Z" fill="currentColor"/></svg><span id="label">Start survival</span><b>❯❯</b></button>
-<button id="controls"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h1m3 0h1m4 0h1m3 0h1M5 12h1m3 0h1m4 0h1m3 0h1M8 15.5h8"/></svg>Controls</button>
-<button id="settings"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Settings</button>
-<button id="exit" hidden>Return to title</button>
-</nav></main>
-<footer><span id="status">SYSTEM ONLINE</span><div></div><button id="sound" aria-label="Toggle audio"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button aria-label="Fullscreen" id="full"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/></svg></button></footer>
-</section>
-<dialog id="panel"><button id="close" aria-label="Close">×</button><section id="guide"><h2>Controls</h2><p>Survive the swarm. Destroy all four mutations to secure the harbor. Aim for glowing tissue. Approach green supply cases and press E to recover.</p>
-<div class="row">Move / Sprint / Crouch <span>WASD / SHIFT / C</span></div><div class="row">Jump or vault <span>SPACE</span></div><div class="row">Fire / Aim <span>LMB / RMB</span></div><div class="row">Switch / Reload <span>WHEEL or 1–0, −, = / R</span></div><div class="row">Light / Night vision <span>F / N</span></div><div class="row">Pulse shield / Grenade <span>Q / G</span></div><div class="row">Pause / Statistics <span>ESC or P / TAB</span></div></section>
-<section id="options"><h2>Settings</h2><label>Graphics<select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option><option>Cinematic</option></select></label><label>Mouse sensitivity<input type="range" id="sense" min="1" max="20" value="8"></label><label>Master volume<input type="range" id="volume" value="55"></label><label>Show performance<input type="checkbox" id="stats"></label><p id="info"></p></section></dialog>
-<script src="menu.js"></script><script defer src="babylon.js"></script><script defer src="babylonjs.loaders.min.js"></script><script type="module" src="game.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HARBOR-7 • The Last Survivor</title>
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0"></canvas>
+    <section id="hud" hidden>
+      <div id="top">
+        <span id="clock">00:00</span><small id="score"></small>
+      </div>
+      <div id="perf"></div>
+      <div id="bosses"></div>
+      <div id="notice"></div>
+      <div id="reticle">＋</div>
+      <div id="vitals">
+        <strong id="health"></strong><small id="armor"></small
+        ><meter id="energy" max="100"></meter>
+      </div>
+      <div id="gear"><small id="gun"></small><strong id="count"></strong></div>
+    </section>
+    <section id="menu">
+      <main>
+        <div id="brand">
+          <div class="kicker"><i></i> QUARANTINE ZONE &nbsp; // &nbsp; 07</div>
+          <h1>HARBOR-<em>7</em></h1>
+          <div class="sub">THE LAST SURVIVOR</div>
+        </div>
+        <h2 id="heading" hidden></h2>
+        <div id="report"></div>
+        <nav>
+          <button id="start">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 3L21 12L5 21Z" fill="currentColor" /></svg
+            ><span id="label">Start survival</span><b>❯❯</b>
+          </button>
+          <button id="controls">
+            <svg viewBox="0 0 24 24">
+              <rect x="1" y="5" width="22" height="14" rx="2" />
+              <path
+                d="M5 9h1m3 0h1m4 0h1m3 0h1M5 12h1m3 0h1m4 0h1m3 0h1M8 15.5h8"
+              /></svg
+            >Controls
+          </button>
+          <button id="settings">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11" />
+              <circle cx="11" cy="6" r="2" />
+              <circle cx="16" cy="12" r="2" />
+              <circle cx="8" cy="18" r="2" /></svg
+            >Settings
+          </button>
+          <button id="exit" hidden>Return to title</button>
+        </nav>
+      </main>
+      <footer>
+        <span id="status">SYSTEM ONLINE</span>
+        <div></div>
+        <button id="sound" aria-label="Toggle audio">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14" />
+          </svg></button
+        ><button aria-label="Fullscreen" id="full">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6" />
+          </svg>
+        </button>
+      </footer>
+    </section>
+    <dialog id="panel">
+      <button id="close" aria-label="Close">×</button>
+      <section id="guide">
+        <h2>Controls</h2>
+        <p>
+          Survive the swarm. Destroy all four mutations to secure the harbor.
+          Aim for glowing tissue. Approach green supply cases and press E to
+          recover.
+        </p>
+        <div class="row">
+          Move / Sprint / Crouch <span>WASD / SHIFT / C</span>
+        </div>
+        <div class="row">Jump or vault <span>SPACE</span></div>
+        <div class="row">Fire / Aim <span>LMB / RMB</span></div>
+        <div class="row">
+          Switch / Reload <span>WHEEL or 1–0, −, = / R</span>
+        </div>
+        <div class="row">Light / Night vision <span>F / N</span></div>
+        <div class="row">Pulse shield / Grenade <span>Q / G</span></div>
+        <div class="row">Pause / Statistics <span>ESC or P / TAB</span></div>
+      </section>
+      <section id="options">
+        <h2>Settings</h2>
+        <label
+          >Graphics<select id="quality">
+            <option>Auto</option>
+            <option>Low</option>
+            <option>Medium</option>
+            <option>High</option>
+            <option>Ultra</option>
+            <option>Cinematic</option>
+          </select></label
+        ><label
+          >Mouse sensitivity<input
+            type="range"
+            id="sense"
+            min="1"
+            max="20"
+            value="8" /></label
+        ><label
+          >Master volume<input type="range" id="volume" value="55" /></label
+        ><label>Show performance<input type="checkbox" id="stats" /></label>
+        <p id="info"></p>
+      </section>
+    </dialog>
+    <script src="menu.js"></script>
+    <script defer src="babylon.js"></script>
+    <script defer src="babylonjs.loaders.min.js"></script>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
