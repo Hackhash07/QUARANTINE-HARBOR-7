@@ -753,11 +753,11 @@ function tick(dt) {
   if (fire) shoot(weapon);
   let dip = sin((Math.PI * reload) / kit[weapon][4]);
   gear.root.position.set(
-    (aim ? 0.055 : 0.244) + (walk ? 0.012 * cos(t * 9) : 0),
+    (aim ? 0 : 0.244) + (!aim && walk ? 0.012 * cos(t * 9) : 0),
     (aim ? -0.17 : -0.247) + recoil - 0.11 * dip + 0.005 * sin(t * 4),
     0.28 - recoil,
   );
-  gear.root.rotation.set(-0.09 - recoil * 2 + dip * 0.58, -0.128, dip * -0.76);
+  gear.root.rotation.set((aim ? 0 : -0.09) - recoil * 2 + dip * 0.58, aim ? 0 : -0.128, dip * -0.76);
   light.position = cam.position;
   light.direction = cam.getForwardRay().direction;
   port.update(dt, t);
