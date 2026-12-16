@@ -1,8 +1,9 @@
 import { software } from "./software.js";
-let cpu = false,
+import { walking } from "./grid.js";
+const compat = typeof __COMPAT__ !== "undefined" && __COMPAT__;
+let cpu = compat,
   draw;
-import R from "./rapier.mjs";
-import Recast from "./recast.es6.js";
+let R;
 import { harbor } from "./world.js";
 import { kit, equipment, audio } from "./kit.js";
 const B = BABYLON,
@@ -87,7 +88,7 @@ window.configure = () => {
     snd.master.gain.value = $("sound").classList.contains("muted")
       ? 0
       : $("volume").value / 100;
-  if (!engine || !rain) return;
+  if (!engine || !glow || !port) return;
   q =
     $("quality").selectedIndex ||
     (/swiftshader|llvmpipe/i.test(engine.getGlInfo?.()?.renderer || "")
@@ -102,7 +103,7 @@ window.configure = () => {
     view.height = Math.round(innerHeight * res);
     port.solid.forEach((a) => a.computeWorldMatrix(true));
   } else engine.setHardwareScalingLevel(scale);
-  rain.emitRate = 700 + 350 * q;
+  if (rain) rain.emitRate = 700 + 350 * q;
   glow.isEnabled = q >= 2;
   s.shadowsEnabled = q >= 3;
   $("info").textContent =
@@ -127,11 +128,28 @@ function freshCanvas() {
   view = next;
   bindCanvas();
 }
+async function limit(task, ms, phase) {
+  window.phase(phase);
+  let timer;
+  try {
+    return await Promise.race([
+      task,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(phase + " timed out")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function init() {
   try {
-    if (!cpu && (await B.WebGPUEngine.IsSupportedAsync)) {
+    if (
+      !cpu &&
+      (await limit(B.WebGPUEngine.IsSupportedAsync, 2000, "Checking graphics"))
+    ) {
       let e = new B.WebGPUEngine(view, { antialias: true });
-      await e.initAsync();
+      await limit(e.initAsync(), 3500, "Starting WebGPU");
       engine = e;
     }
   } catch (e) {
@@ -174,14 +192,28 @@ async function init() {
   cam.minZ = 0.028;
   cam.maxZ = 300;
   cam.fov = 1.14;
-  const [, rc] = await (runtime ??= Promise.all([R.init(), Recast.call({})]));
+  let rc;
+  if (!compat) {
+    const [physics, navigation] = await limit(
+      Promise.all([import("./rapier.mjs"), import("./recast.es6.js")]),
+      8500,
+      "Loading physics",
+    );
+    R = physics.default;
+    [, rc] = await limit(
+      (runtime ??= Promise.all([R.init(), navigation.default.call({})])),
+      5000,
+      "Starting physics",
+    );
+  }
   const tasks = cpu
     ? []
     : names.map((n) =>
         B.SceneLoader.LoadAssetContainerAsync("./", n + ".glb", s),
       );
-  models = await Promise.all(tasks);
-  nav = new B.RecastJSPlugin(rc);
+  if (!cpu) models = await limit(Promise.all(tasks), 9000, "Loading creatures");
+  window.phase("Building harbor");
+  if (!compat) nav = new B.RecastJSPlugin(rc);
   hemi = new B.HemisphericLight("overcast", new V(0.2, 1, -0.2), s);
   hemi.diffuse = new C(0.54, 0.71, 0.94);
   hemi.intensity = 0.52;
@@ -222,39 +254,45 @@ async function init() {
     port.road.reflectionTexture = reflection;
   }
   for (let a of port.solid) shadow.addShadowCaster(a);
-  player = port.world.createCollider(
-    R.ColliderDesc.capsule(0.49, 0.32).setTranslation(0, 0.84, -26),
-  );
-  controller = port.world.createCharacterController(0.025);
-  controller.enableAutostep(0.46, 0.22, true);
-  controller.enableSnapToGround(0.25);
+  if (compat) {
+    ({ nav, player, controller } = walking(port.solid));
+  } else {
+    player = port.world.createCollider(
+      R.ColliderDesc.capsule(0.49, 0.32).setTranslation(0, 0.84, -26),
+    );
+    controller = port.world.createCharacterController(0.025);
+    controller.enableAutostep(0.46, 0.22, true);
+    controller.enableSnapToGround(0.25);
+  }
   glow = cpu ? {} : new B.GlowLayer("bloom", s, { mainTextureRatio: 0.35 });
   glow.intensity = 0.56;
   gear = equipment(s, cam);
   gear.change(0);
-  rain = new B.ParticleSystem("storm", 3000, s);
-  rain.particleTexture = port.glow;
-  rain.emitter = cam.position;
-  rain.minEmitBox = new V(-14, 11, -14);
-  rain.maxEmitBox = new V(14, 12, 14);
-  rain.direction1 = new V(-2, -19, 1);
-  rain.direction2 = new V(-2, -24, 1);
-  rain.minLifeTime = 0.68;
-  rain.maxLifeTime = 0.84;
-  rain.minScaleX = 0.043;
-  rain.maxScaleX = 0.07;
-  rain.minScaleY = 0.45;
-  rain.maxScaleY = 1.18;
-  rain.color1 = rain.color2 = new B.Color4(0.57, 0.76, 1, 0.45);
-  rain.updateSpeed = 0.017;
-  if (!cpu) rain.start();
+  if (!cpu) {
+    rain = new B.ParticleSystem("storm", 3000, s);
+    rain.particleTexture = port.glow;
+    rain.emitter = cam.position;
+    rain.minEmitBox = new V(-14, 11, -14);
+    rain.maxEmitBox = new V(14, 12, 14);
+    rain.direction1 = new V(-2, -19, 1);
+    rain.direction2 = new V(-2, -24, 1);
+    rain.minLifeTime = 0.68;
+    rain.maxLifeTime = 0.84;
+    rain.minScaleX = 0.043;
+    rain.maxScaleX = 0.07;
+    rain.minScaleY = 0.45;
+    rain.maxScaleY = 1.18;
+    rain.color1 = rain.color2 = new B.Color4(0.57, 0.76, 1, 0.45);
+    rain.updateSpeed = 0.017;
+    rain.start();
+  }
   if (cpu) draw = software(view, port, cam, gear, names);
   configure();
   window.onresize = () => (cpu ? configure() : engine.resize());
   spawnInitial();
 
   if (!cpu) {
-    await s.whenReadyAsync();
+    await limit(s.whenReadyAsync(), 6000, "Preparing scene");
     s.render();
   } else {
     cam.getViewMatrix(true);
@@ -264,7 +302,7 @@ async function init() {
   ready = true;
   loading = false;
   configure();
-  $("status").textContent = "SYSTEM ONLINE";
+  window.gameReady();
   $("label").textContent = "Start survival";
   if (window.queued) {
     window.queued = false;
@@ -883,7 +921,7 @@ function resetRound() {
   for (const h of hazards.splice(0)) h.zone.dispose(false, true);
   port.reset();
   player.setTranslation({ x: 0, y: 0.84, z: -26 });
-  port.world.step();
+  port.world?.step();
   cam.position.set(0, 1.68, -26);
   cam.rotation.setAll(0);
   cam.fov = 1.14;
@@ -938,7 +976,7 @@ window.play = () => {
       loading = true;
       boot();
     }
-    $("label").textContent = "Loading…";
+    window.waitForGame();
     return;
   }
   playing = true;
@@ -1021,18 +1059,23 @@ async function boot() {
     ready = false;
     loading = false;
     engine?.stopRenderLoop();
-    port?.world.free();
-    nav?.dispose();
+    port?.world?.free();
+    nav?.dispose?.();
     engine?.dispose();
     port = engine = nav = rain = undefined;
     monsters = [];
     models = [];
     freshCanvas();
     cpu = true;
+    if (!compat && (!R || failedSoftware)) {
+      window.recover();
+      return;
+    }
     if (!failedSoftware) {
       $("status").textContent = "STARTING SOFTWARE GRAPHICS";
       return boot();
     }
+    window.stopWaiting();
     runtime = undefined;
     $("status").textContent =
       "Startup failed: " + String(error.message || error).slice(0, 80);

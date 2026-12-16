@@ -4,7 +4,8 @@
   "description": "The Last Survivor, a browser survival FPS",
   "scripts": {
     "test": "node --check dist/game.js && node --check dist/world.js && node --check dist/kit.js && node --check dist/menu.js && node --check dist/software.js",
-    "round": "node tests/round.cjs"
+    "round": "node tests/round.cjs",
+    "compat": "node build/pack.mjs"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,8 @@
     "recast-detour": "^1.6.4"
   },
   "devDependencies": {
+    "@babylonjs/core": "^8.32.0",
+    "esbuild": "^0.28.2",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3"
   }

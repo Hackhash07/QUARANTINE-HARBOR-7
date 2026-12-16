@@ -4,7 +4,7 @@ const B = BABYLON,
   H = C.FromHexString,
   M = B.MeshBuilder;
 export function harbor(s, R, nav, cam, cpu) {
-  const world = new R.World({ x: 0, y: -16, z: 0 }),
+  const world = R && new R.World({ x: 0, y: -16, z: 0 }),
     solid = [],
     parts = [],
     supplies = [],
@@ -57,7 +57,7 @@ export function harbor(s, R, nav, cam, cpu) {
   }
   function block(a, w, h, d) {
     let p = a.position,
-      col = world.createCollider(
+      col = world?.createCollider(
         R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(
           p.x,
           p.y,
@@ -108,7 +108,7 @@ export function harbor(s, R, nav, cam, cpu) {
   const floor = M.CreateGround("quay", { width: 84, height: 100 }, s);
   floor.material = road;
   floor.receiveShadows = true;
-  world.createCollider(
+  world?.createCollider(
     R.ColliderDesc.cuboid(42, 0.2, 50).setTranslation(0, -0.2, 0),
   );
   const ocean = M.CreateGround("bay", { width: 560, height: 560 }, s),
@@ -298,7 +298,7 @@ export function harbor(s, R, nav, cam, cpu) {
         green,
       ).setParent(a);
   }
-  nav.createNavMesh([floor, ...solid], {
+  nav?.createNavMesh([floor, ...solid], {
     cs: 0.25,
     ch: 0.2,
     walkableSlopeAngle: 38,
@@ -313,7 +313,7 @@ export function harbor(s, R, nav, cam, cpu) {
     detailSampleDist: 4,
     detailSampleMaxError: 1,
   });
-  nav.setDefaultQueryExtent(new V(5, 3, 5));
+  nav?.setDefaultQueryExtent(new V(5, 3, 5));
   if (!cpu)
     for (let m of new Set(parts.map((a) => a.material))) {
       let group = parts.filter(
@@ -342,7 +342,7 @@ export function harbor(s, R, nav, cam, cpu) {
   const halo = mat("#a2deff", null, 1, null, 0.8);
   halo.diffuseTexture = glow;
   halo.opacityTexture = glow;
-  halo.alphaMode = B.Engine.ALPHA_ADD;
+  if (!cpu) halo.alphaMode = B.Engine.ALPHA_ADD;
   if (!cpu)
     for (let p of lights) {
       let a = M.CreatePlane("mist", { size: 6 }, s);
@@ -425,6 +425,7 @@ export function harbor(s, R, nav, cam, cpu) {
       l.diffuse = i ? new C(0.56, 0.79, 1) : new C(1, 0.27, 0.04);
       l.intensity = i ? 1.5 : 2 + Math.random();
     });
+    if (!world) return;
     world.timestep = dt;
     world.step();
     for (let o of [...debris]) {
@@ -455,10 +456,11 @@ export function harbor(s, R, nav, cam, cpu) {
   function smash(a) {
     if (!fragile.includes(a)) return;
     let p = a.position;
-    world.removeCollider(a.metadata.col, true);
+    world?.removeCollider(a.metadata.col, true);
     solid.splice(solid.indexOf(a), 1);
     fragile.splice(fragile.indexOf(a), 1);
     a.setEnabled(false);
+    if (!world) return;
     for (let i = 0; i < 10; i++) {
       let body = world.createRigidBody(
         R.RigidBodyDesc.dynamic()
@@ -470,7 +472,7 @@ export function harbor(s, R, nav, cam, cpu) {
           )
           .setAngvel({ x: 5, y: 3, z: 2 }),
       );
-      world.createCollider(R.ColliderDesc.cuboid(0.13, 0.24, 0.23), body);
+      world?.createCollider(R.ColliderDesc.cuboid(0.13, 0.24, 0.23), body);
       let mesh = box(0, 0, 0, 0.26, 0.48, 0.46, concrete);
       parts.pop(); // Temporary debris is tracked separately.
       mesh.rotationQuaternion = B.Quaternion.Identity();

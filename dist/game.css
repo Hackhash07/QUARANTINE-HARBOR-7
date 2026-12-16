@@ -318,3 +318,25 @@ meter {
     margin-top: 9vh;
   }
 }
+#quick {
+  color: #ffc2aa;
+  font-size: 12px;
+  padding: 7px 0;
+  letter-spacing: 0.03em;
+  text-underline-offset: 4px;
+}
+#status {
+  max-width: 55vw;
+  line-height: 1.4;
+}
+@media (max-height: 580px) {
+  main {
+    top: 44%;
+  }
+  nav {
+    margin-top: 2vh;
+  }
+  h1 {
+    font-size: 15vh;
+  }
+}
