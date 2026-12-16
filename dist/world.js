@@ -21,11 +21,11 @@ export function harbor(s, R, nav, cam, cpu) {
     const m = new B.StandardMaterial(color, s);
     m.diffuseColor = H(color);
     m.specularColor = new C(0.09, 0.13, 0.17);
-    m.specularPower = 24;
+    m.specularPower = 42; // 1. Tighter material highlights
     if (file) m.diffuseTexture = tex(file, n);
     if (normal) {
       m.bumpTexture = tex(normal, n);
-      m.bumpTexture.level = 0.48;
+      m.bumpTexture.level = 0.64; // 2. Stronger surface relief
     }
     if (shine) {
       m.emissiveColor = m.diffuseColor.scale(shine);
@@ -97,14 +97,15 @@ export function harbor(s, R, nav, cam, cpu) {
   function lamp(x, z, h = 7) {
     box(x, h / 2, z, 0.14, h, 0.14, iron, true);
     box(x, h, z, 1.6, 0.25, 0.34, black);
+    box(x, h - 0.31, z + 0.08, 1.5, 0.045, 0.12, amber); // 6. Lamp fixture detailing
     box(x, h - 0.08, z - 0.09, 1.42, 0.18, 0.32, ice);
     lights.push(new V(x, h - 0.18, z));
   }
   const road = mat("#34495e", "road.jpg", 12, "normal.jpg");
   road.specularTexture = tex("rough.jpg", 12);
   road.specularColor = new C(0.94, 0.97, 1);
-  road.specularPower = 16;
-  road.bumpTexture.level = 0.52;
+  road.specularPower = 38; // 3. Sharper wet asphalt reflections
+  road.bumpTexture.level = 0.72; // 4. More visible road microrelief
   const floor = M.CreateGround("quay", { width: 84, height: 100 }, s);
   floor.material = road;
   floor.receiveShadows = true;
@@ -159,7 +160,7 @@ export function harbor(s, R, nav, cam, cpu) {
     sea = mat("#112939", null, 1, "normal.jpg");
   ocean.position.y = -0.36;
   sea.bumpTexture.uScale = sea.bumpTexture.vScale = 42;
-  sea.bumpTexture.level = 1.2;
+  sea.bumpTexture.level = 0.75; // 5. Reduce oversized ocean normal distortion
   ocean.material = sea;
   for (let i of [-1, 1]) {
     box(i * 42, 0.15, 0, 0.28, 0.3, 100, concrete, true);
@@ -202,6 +203,7 @@ export function harbor(s, R, nav, cam, cpu) {
     let y = 1.44 + level * 2.91,
       m = steel[c % 4];
     box(x, y, z, 3, 2.86, 9, m, !level);
+    box(x, y + 1.46, z, 3.08, 0.045, 9.08, iron); // 7. Container roof seam
     for (let side of [-1, 1]) {
       for (let j = -4.35; j < 4.5; j += 0.32)
         box(x + side * 1.51, y, z + j, 0.09, 2.7, 0.14, m);
@@ -230,6 +232,7 @@ export function harbor(s, R, nav, cam, cpu) {
   ]) {
     box(x, 5, z, 13, 10, 18, concrete, true);
     box(x, 10, z, 13.6, 0.45, 18.5, iron);
+    box(x, 10.34, z, 12.8, 0.12, 17.6, black); // 8. Recessed warehouse roof
     for (let j = -5; j <= 5; j += 2)
       for (let k of [5, 8])
         box(
@@ -283,6 +286,7 @@ export function harbor(s, R, nav, cam, cpu) {
     }
     box(x, 10, z, 4, 0.52, 2.6, amber);
     box(x, 9.72, z, 1.6, 0.1, 0.6, ice);
+    box(x, 10.43, z, 4.2, 0.11, 2.85, iron); // 9. Crane hoist detailing
     box(x - 5, 14.6, z, 2.3, 2.7, 3, amber);
     box(x - 5, 14.8, z - 1.55, 2, 1.6, 0.1, black);
     sign(x, 17, z - 3.4, "HARBOR   07", 5, 1.35);
@@ -410,6 +414,7 @@ export function harbor(s, R, nav, cam, cpu) {
   ctx.fillRect(0, 0, 128, 128);
   glow.hasAlpha = true;
   glow.update();
+  glow.wrapU = glow.wrapV = B.Texture.CLAMP_ADDRESSMODE; // 10. Prevent halo texture seams
   const halo = mat("#a2deff", null, 1, null, 0.8);
   halo.diffuseTexture = glow;
   halo.opacityTexture = glow;
