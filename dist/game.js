@@ -520,15 +520,15 @@ function showHitMarker(critical = false) {
 }
 // Physical-looking impact decals. Bounded lifetime and count prevent scene buildup.
 const impactDecals = [];
-function impactScorch(position, energy = false) {
+function impactScorch(position, energy = false, normal = null) {
   if (cpu || !s || !position) return;
   const decal = B.MeshBuilder.CreateDisc("impact-scorch", {
     radius: energy ? 0.19 : 0.115, tessellation: 12,
     sideOrientation: B.Mesh.DOUBLESIDE
   }, s);
-  decal.position.copyFrom(position);
-  decal.position.y += 0.015;
-  decal.rotation.x = Math.PI / 2;
+  const surfaceNormal = normal || new V(0, 1, 0);
+  decal.position.copyFrom(position).addInPlace(surfaceNormal.scale(0.025));
+  decal.lookAt(decal.position.add(surfaceNormal));
   const material = impactScorch.materials ||= [];
   const index = energy ? 1 : 0;
   if (!material[index]) {
@@ -567,12 +567,14 @@ function shoot(i) {
   let dist = ray.length,
     target,
     critical = false,
-    object;
+    object,
+    impactNormal;
   for (let a of [...port.solid, port.floor]) {
     let pick = ray.intersectsMesh(a);
     if (pick.hit && pick.distance < dist) {
       dist = pick.distance;
       object = a;
+      impactNormal = pick.getNormal(true);
     }
   }
   for (let a of monsters) {
@@ -609,7 +611,7 @@ function shoot(i) {
     }
     else if (object) {
       impactSparks(impact, i >= 8);
-      impactScorch(impact, i >= 8);
+      impactScorch(impact, i >= 8, impactNormal);
       port.smash(object);
     }
   }
