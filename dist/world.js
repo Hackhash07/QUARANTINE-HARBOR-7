@@ -257,6 +257,112 @@ export function harbor(s, R, nav, cam, cpu) {
       checkpointGlow.emissiveColor.set(2.2 * pulse, 0.15 * pulse, 0.06 * pulse);
     });
   }
+  // VISUAL MILESTONE F: densely dressed quarantine harbor.
+  // Decorative objects deliberately have no physics colliders, keeping combat paths clear.
+  const hazardPaint = mat("#d7a53d");
+  const rustDark = mat("#4c2c24", "rust.jpg", 1);
+  const tarpBlue = mat("#153f51");
+  const emergency = mat("#ff6b22", null, 1, null, 1.4);
+  const warning = mat("#f5ca62", null, 1, null, 1.1);
+  const lampGlass = mat("#d4f1ff", null, 1, null, 1.4);
+  function propBox(x,y,z,w,h,d,m) {
+    const a=box(x,y,z,w,h,d,m);
+    a.isPickable=false;
+    return a;
+  }
+  function hazardBarricade(x,z,rot=0) {
+    const root=new B.TransformNode("quarantine-roadblock",s);
+    root.position.set(x,0,z);
+    root.rotation.y=rot;
+    for(const dx of [-1.2,1.2]){
+      const foot=propBox(dx,0.13,0,0.36,0.26,1.1,rustDark);
+      foot.parent=root;
+      const post=propBox(dx,0.84,0,0.14,1.5,0.17,iron);
+      post.parent=root;
+    }
+    const panel=propBox(0,1.05,0,2.8,0.85,0.18,hazardPaint);
+    panel.parent=root;
+    for(let i=-4;i<=4;i++){
+      const stripe=propBox(i*0.31,1.05,-0.101,0.14,0.88,0.015,black);
+      stripe.rotation.z=-0.52;
+      stripe.parent=root;
+    }
+    const light=propBox(0,1.62,0,0.38,0.17,0.22,emergency);
+    light.parent=root;
+  }
+  // Quarantine lines and roadblocks frame the central combat arena.
+  for(const [x,z,r] of [[-13,-22,0],[14,-22,0],[-15,9,0],[15,9,0],[-13,31,0],[14,31,0]]){
+    hazardBarricade(x,z,r);
+  }
+  function watchPost(x,z) {
+    const h=5.8;
+    for(const dx of [-1.8,1.8]) for(const dz of [-1.8,1.8]){
+      propBox(x+dx,h/2,z+dz,0.23,h,0.23,iron);
+    }
+    propBox(x,h,z,4.1,0.35,4.1,rustDark);
+    propBox(x,h+1.5,z,4.3,0.25,4.3,tarpBlue);
+    for(const dx of [-1.95,1.95]){
+      propBox(x+dx,h+0.76,z,0.12,1.3,4,iron);
+    }
+    for(const dz of [-1.95,1.95]){
+      propBox(x,h+0.76,z+dz,4,1.3,0.12,iron);
+    }
+    propBox(x,h+1.83,z-1.96,1.5,0.16,0.12,lampGlass);
+    beacon(x,h+2.15,z);
+    for(let k=0;k<7;k++){
+      const step=propBox(x-2.4,h-0.3-k*0.73,z-1.6,0.9,0.1,0.24,iron);
+      step.isPickable=false;
+    }
+  }
+  watchPost(-36,-18);
+  watchPost(36,17);
+  // Barrel clusters, wooden pallets and low industrial machinery.
+  const drum=mat("#4b6770","rust.jpg",1);
+  const wood=mat("#71543c","wall.jpg",1);
+  for(let i=0;i<44;i++){
+    const side=i%2?-1:1;
+    const x=side*(18+(i*7%18));
+    const z=-43+(i*23%86);
+    const pallet=propBox(x,0.1,z,1.6,0.2,1.2,wood);
+    for(const dz of [-0.42,0,0.42]) propBox(x,0.24,z+dz,1.58,0.08,0.19,wood);
+    if(i%3!==0){
+      const barrel=M.CreateCylinder("industrial-drum",{height:1.05,diameter:0.68,tessellation:12},s);
+      barrel.position.set(x+0.72,0.55,z+0.9);
+      barrel.material=i%5===0?hazardPaint:drum;
+      barrel.isPickable=false;
+      for(const yy of [0.17,0.87]){
+        const ring=M.CreateTorus("drum-rim",{diameter:0.69,thickness:0.045,tessellation:12},s);
+        ring.position.set(barrel.position.x,yy,barrel.position.z);
+        ring.material=iron;
+        ring.isPickable=false;
+      }
+    }
+  }
+  // High contrast overhead safety lamps and distant searchlight shafts.
+  for(let i=0;i<12;i++){
+    const x=(i%2?-1:1)*(23+i%4*3);
+    const z=-38+Math.floor(i/2)*15;
+    propBox(x,4.3,z,0.17,8.6,0.17,iron);
+    propBox(x-(x>0?0.65:-0.65),8.56,z,1.5,0.14,0.36,black);
+    propBox(x-(x>0?0.65:-0.65),8.42,z,1.3,0.07,0.31,lampGlass);
+  }
+  // Overhead suspended cables and antenna arrays add recognizable silhouettes.
+  for(let i=0;i<7;i++){
+    const z=-36+i*12;
+    const left=new V(-39,9.5,z),right=new V(39,9.5,z);
+    for(let j=0;j<12;j++){
+      const a=j/12,b=(j+1)/12;
+      const cablePoint=u=>new V(left.x+(right.x-left.x)*u,9.5-2.3*Math.sin(Math.PI*u),z);
+      beam(cablePoint(a),cablePoint(b),0.038,black).isPickable=false;
+    }
+  }
+  // Broken caution lines, scattered scrap and tire skid marks.
+  for(let i=0;i<90;i++){
+    const z=-46+(i*29%92);
+    const x=(i%2?-1:1)*(2.5+(i*11%13));
+    const scrap=propBox(x,0.035,z,0.2+(i%5)*0.13,0.045,0.07+(i%3)*0.13,i%6?rustDark:hazardPaint);
+    scrap.rotation.y=i*2.399;
+  }
   function container(x, z, level, c) {
     let y = 1.44 + level * 2.91,
       m = steel[c % 4];
