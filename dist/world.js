@@ -111,6 +111,38 @@ export function harbor(s, R, nav, cam, cpu) {
   world?.createCollider(
     R.ColliderDesc.cuboid(42, 0.2, 50).setTranslation(0, -0.2, 0),
   );
+  // Wet asphalt breakup: shallow irregular puddles with subdued reflections.
+  // Shared material and deterministic placement keep draw calls predictable.
+  const puddleMat = new B.StandardMaterial("rainwater", s);
+  puddleMat.diffuseColor = new C(0.09, 0.15, 0.19);
+  puddleMat.specularColor = new C(0.66, 0.8, 0.91);
+  puddleMat.specularPower = 112;
+  puddleMat.alpha = 0.43;
+  puddleMat.backFaceCulling = false;
+  puddleMat.disableDepthWrite = true;
+  const puddles = [];
+  for (let i = 0; i < 34; i++) {
+    const seed = i * 2.399963229728653;
+    const x = Math.sin(seed) * (2.5 + (i % 7) * 0.66);
+    const z = Math.cos(seed * 1.41) * 36;
+    const r = 0.48 + (i % 6) * 0.24;
+    const shape = [];
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      const wobble = 0.79 + 0.13 * Math.sin(i * 13.7 + k * 2.9)
+        + 0.09 * Math.cos(i * 7.1 + k * 4.1);
+      shape.push(new V(x + Math.cos(a) * r * wobble, 0.018 + i * 0.000002,
+        z + Math.sin(a) * r * 0.48 * wobble));
+    }
+    const p = M.CreatePolygon("asphalt-puddle", { shape, sideOrientation: B.Mesh.DOUBLESIDE }, s);
+    p.material = puddleMat;
+    p.isPickable = false;
+    puddles.push(p);
+  }
+  if (puddles.length > 1) {
+    const combined = B.Mesh.MergeMeshes(puddles, true, true);
+    if (combined) { combined.name = "wet-asphalt-puddles"; combined.isPickable = false; }
+  }
   const ocean = M.CreateGround("bay", { width: 560, height: 560 }, s),
     sea = mat("#112939", null, 1, "normal.jpg");
   ocean.position.y = -0.36;
